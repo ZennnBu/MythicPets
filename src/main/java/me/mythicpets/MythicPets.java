@@ -4,6 +4,7 @@ import me.mythicpets.command.MPetsCommand;
 import me.mythicpets.command.PetsCommand;
 import me.mythicpets.data.PetRepository;
 import me.mythicpets.listener.PetListener;
+import me.mythicpets.menu.PetMenuListener;
 import me.mythicpets.pet.PetManager;
 import org.bukkit.Bukkit;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -25,6 +26,7 @@ public final class MythicPets extends JavaPlugin {
         getCommand("mpets").setExecutor(new MPetsCommand(this, repository, petManager));
 
         Bukkit.getPluginManager().registerEvents(new PetListener(this, petManager, repository), this);
+        Bukkit.getPluginManager().registerEvents(new PetMenuListener(this, petManager, repository), this);
         petManager.start();
         getLogger().info("MythicPets enabled. Loaded 8 pet archetypes.");
     }
