@@ -1,8 +1,10 @@
 package me.mythicpets;
 
+import me.mythicpets.api.MythicPetsAPI;
 import me.mythicpets.command.MPetsCommand;
 import me.mythicpets.command.PetsCommand;
 import me.mythicpets.data.PetRepository;
+import me.mythicpets.integration.MythicPetsExpansion;
 import me.mythicpets.listener.DailyQuestListener;
 import me.mythicpets.listener.PetListener;
 import me.mythicpets.listener.XpItemListener;
@@ -16,6 +18,7 @@ public final class MythicPets extends JavaPlugin {
     private PetRepository repository;
     private PetManager petManager;
     private DailyQuestManager quests;
+    private MythicPetsAPI api;
 
     @Override public void onEnable() {
         saveDefaultConfig();
@@ -23,6 +26,7 @@ public final class MythicPets extends JavaPlugin {
         repository.open();
         petManager = new PetManager(this, repository);
         quests = new DailyQuestManager(this, petManager);
+        api = new MythicPetsAPI(this);
 
         PetsCommand petsCommand = new PetsCommand(this, petManager, repository, quests);
         getCommand("pets").setExecutor(petsCommand);
@@ -33,6 +37,10 @@ public final class MythicPets extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(new PetMenuListener(this, petManager, repository), this);
         Bukkit.getPluginManager().registerEvents(new DailyQuestListener(quests), this);
         Bukkit.getPluginManager().registerEvents(new XpItemListener(this, petManager), this);
+        if (Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) {
+            new MythicPetsExpansion(this).register();
+            getLogger().info("PlaceholderAPI expansion registered.");
+        }
         petManager.start();
         getLogger().info("MythicPets enabled. Loaded 8 pet archetypes.");
     }
@@ -50,4 +58,6 @@ public final class MythicPets extends JavaPlugin {
 
     public PetManager pets() { return petManager; }
     public DailyQuestManager quests() { return quests; }
+    public PetRepository getRepository() { return repository; }
+    public MythicPetsAPI api() { return api; }
 }
