@@ -1,40 +1,58 @@
 # MythicPets
 
-Advanced pet collection, progression and visual companion plugin for Paper 1.21.11 / Java 21.
+A modular pet collection and progression plugin for Paper 1.21.11 / Java 21.
+
+## Features
+- Eight collectible pet types with distinct passive abilities.
+- Pet levels 1–100, steep XP progression and continuous visual scale growth.
+- Evolution milestone effects at levels 25, 50, 75 and 100.
+- Custom 3D item-display models supplied in the resource-pack folder.
+- XP from travel and hostile-mob defeats, daily explorer/hunter quests, and consumable XP crystals.
+- Collection GUI, pet profile/info, rename, summon and despawn.
+- SQLite by default, optional MySQL configuration.
+- Optional PlaceholderAPI expansion planned as a soft dependency.
+- UUID-based ownership, async database operations and autosaved quest progress.
 
 ## Build
-Run `gradle clean build`. The plugin JAR is generated in `build/libs/`.
+Run gradle clean build. The distributable shaded JAR is build/libs/MythicPets-1.0.0.jar.
 
 ## Install
-1. Copy the JAR into the server's `plugins` directory.
-2. Start the server once to generate configuration and SQLite storage.
-3. Grant `mythicpets.use` to players; administrators need `mythicpets.admin`.
+1. Put the JAR in the server's plugins folder.
+2. Start the server once.
+3. Configure database and resource-pack URL in plugins/MythicPets/config.yml.
+4. Restart the server.
 
 ## Player commands
-- `/pets` — open pet collection
-- `/pets summon <pet>` — summon an owned pet
-- `/pets despawn` — dismiss the active pet
-- `/pets info` — show active pet details
-- `/pets rename <name>` — rename the active pet
-- `/pets abilities` — show pet abilities
-- `/pets storage` — open pet collection
-- `/pets settings` — show companion settings
+- /pets — open collection
+- /pets summon <pet> — summon an owned pet
+- /pets despawn — dismiss active pet
+- /pets info — active pet profile
+- /pets rename <name> — rename active pet
+- /pets abilities — show its passive ability
+- /pets quests — daily quest progress
+- /pets quests claim — claim completed quest XP
+- /pets upgrade — progression guidance
+- /pets settings — companion settings
+- /pets storage — collection/storage GUI
 
 ## Admin commands
-- `/mpets give <player> <pet>`
-- `/mpets xp <player> <amount>`
-- `/mpets level <player> <level>`
-- `/mpets reload`
-- `/mpets pack`
+- /mpets give <player> <pet>
+- /mpets xp <player> <amount>
+- /mpets level <player> <level>
+- /mpets xpitem <player> <amount>
+- /mpets reload
+- /mpets pack
 
-## Pets
-Fire Dragon, Frost Wolf, Phoenix, Stone Golem, Shadow Panther, Thunder Dragon, Celestial and Void Beast.
+## Database
+SQLite is the default. Set database.type: mysql and fill in database.mysql to use MySQL. Back up the database before changing providers.
 
-## Visual models and resource pack
-The plugin includes a companion display pipeline and a bundled starter resource pack. Set the public HTTPS resource-pack URL and SHA-1 in `config.yml` if you host the pack externally. Clients must accept the server resource pack to see custom item models. The included pack is a starter template; replace its model geometry/textures with production Blockbench exports before public release.
+## Resource pack
+The starter pack is in resource-pack/. Zip the contents of that folder so pack.mcmeta is at the ZIP root, upload it to HTTPS hosting, then set resource-pack.url and the matching SHA-1 in the plugin config. Players must accept the server pack. Models are cuboid starter meshes and can be replaced with Blockbench exports while keeping the item model IDs under assets/mythicpets/items/.
 
-## Data and safety
-SQLite is the default persistent store. Player-owned pet records are keyed by UUID. Pet display entities are removed on logout, chunk/world cleanup and plugin shutdown; persistent ownership remains in the database. Pet abilities respect owner protection and the PvP setting.
+## Permissions
+- mythicpets.use — default true
+- mythicpets.summon — default true
+- mythicpets.admin — default op
 
-## Notes
-This project targets the Paper Bukkit API and avoids NMS. PlaceholderAPI is optional and is not required to run the plugin.
+## Compatibility
+Built for Paper 1.21.11 and Java 21. PlaceholderAPI is optional. The plugin does not require NMS or a paid model engine.
