@@ -7,8 +7,13 @@ import me.mythicpets.pet.PetManager;
 import me.mythicpets.pet.PetType;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.command.*;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
 
 public final class MPetsCommand implements CommandExecutor {
     private final MythicPets plugin; private final PetRepository repository; private final PetManager manager;
@@ -17,7 +22,7 @@ public final class MPetsCommand implements CommandExecutor {
     }
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission("mythicpets.admin")) { sender.sendMessage(ChatColor.RED + "No permission."); return true; }
-        if (args.length == 0) { sender.sendMessage(ChatColor.GOLD + "Admin: /mpets give <player> <pet>, xp <player> <amount>, level <player> <level>, reload, pack"); return true; }
+        if (args.length == 0) { sender.sendMessage(ChatColor.GOLD + "Admin: /mpets give <player> <pet>, xp <player> <amount>, level <player> <level>, xpitem <player> <amount>, reload, pack"); return true; }
         switch (args[0].toLowerCase()) {
             case "give" -> {
                 if (args.length < 3) { sender.sendMessage("Usage: /mpets give <player> <pet>"); return true; }
@@ -41,12 +46,30 @@ public final class MPetsCommand implements CommandExecutor {
                     } catch (NumberFormatException ex) { sender.sendMessage(ChatColor.RED + "Amount must be a number."); }
                 }));
             }
+            case "xpitem" -> {
+                if (args.length < 3) { sender.sendMessage("Usage: /mpets xpitem <player> <amount>"); return true; }
+                Player target = Bukkit.getPlayerExact(args[1]);
+                if (target == null) { sender.sendMessage(ChatColor.RED + "Player must be online."); return true; }
+                try {
+                    long amount = Long.parseLong(args[2]);
+                    if (amount < 1 || amount > 1000000) { sender.sendMessage(ChatColor.RED + "XP item amount must be 1-1000000."); return true; }
+                    ItemStack item = new ItemStack(Material.AMETHYST_SHARD);
+                    ItemMeta meta = item.getItemMeta();
+                    meta.setDisplayName(ChatColor.LIGHT_PURPLE + "Pet XP Crystal");
+                    meta.setLore(java.util.List.of(ChatColor.GRAY + "Right-click while a pet is active", ChatColor.GREEN + "+" + amount + " Pet XP"));
+                    meta.getPersistentDataContainer().set(new NamespacedKey(plugin, "xp_item"), PersistentDataType.LONG, amount);
+                    item.setItemMeta(meta);
+                    java.util.Map<Integer, ItemStack> overflow = target.getInventory().addItem(item);
+                    overflow.values().forEach(stack -> target.getWorld().dropItemNaturally(target.getLocation(), stack));
+                    sender.sendMessage(ChatColor.GREEN + "Created a " + amount + " XP crystal for " + target.getName() + ".");
+                } catch (NumberFormatException ex) { sender.sendMessage(ChatColor.RED + "Amount must be a number."); }
+            }
             case "reload" -> { plugin.reloadPlugin(); sender.sendMessage(ChatColor.GREEN + "Config reloaded."); }
             case "pack" -> {
                 String url = plugin.getConfig().getString("resource-pack.url", "");
                 sender.sendMessage(url.isBlank() ? ChatColor.RED + "Resource pack URL is not configured." : ChatColor.GREEN + "Resource pack: " + url);
             }
-            case "admin" -> sender.sendMessage(ChatColor.GOLD + "Admin tools: give, xp, level, reload, pack");
+            case "admin" -> sender.sendMessage(ChatColor.GOLD + "Admin tools: give, xp, level, xpitem, reload, pack");
             default -> sender.sendMessage(ChatColor.RED + "Unknown subcommand.");
         }
         return true;
