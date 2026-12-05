@@ -2,6 +2,7 @@ package me.mythicpets.command;
 
 import me.mythicpets.MythicPets;
 import me.mythicpets.data.PetRepository;
+import me.mythicpets.menu.PetMenu;
 import me.mythicpets.pet.PetData;
 import me.mythicpets.pet.PetManager;
 import me.mythicpets.pet.PetType;
