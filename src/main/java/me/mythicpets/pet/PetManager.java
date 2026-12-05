@@ -3,6 +3,7 @@ package me.mythicpets.pet;
 import me.mythicpets.MythicPets;
 import me.mythicpets.data.PetRepository;
 import org.bukkit.*;
+import org.bukkit.entity.Display;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
