@@ -1,6 +1,10 @@
 name: Build MythicPets
 
 on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -18,13 +22,21 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: gradle
-      - name: Set up Gradle
+      - name: Set up Gradle 8.14.3
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
       - name: Build plugin
         run: gradle clean build
-      - name: Upload plugin JAR
+      - name: Package resource pack
+        run: |
+          mkdir -p build/libs
+          (cd resource-pack && zip -r ../build/libs/MythicPets-ResourcePack.zip .)
+      - name: Upload plugin and resource pack
         uses: actions/upload-artifact@v4
         with:
-          name: MythicPets
-          path: build/libs/MythicPets-1.0.0.jar
+          name: MythicPets-1.0.0
+          path: |
+            build/libs/MythicPets-1.0.0.jar
+            build/libs/MythicPets-ResourcePack.zip
           if-no-files-found: error
