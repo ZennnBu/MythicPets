@@ -20,7 +20,7 @@ public final class PetMenu implements InventoryHolder {
             ItemStack item=new ItemStack(pet==null?Material.GRAY_DYE:Material.PAPER);
             ItemMeta meta=item.getItemMeta();
             meta.setDisplayName((pet==null?ChatColor.RED:ChatColor.GOLD)+type.displayName());
-            if(pet!=null)meta.setItemModel(new org.bukkit.NamespacedKey("mythicpets",type.name().toLowerCase()));
+            if(pet!=null)meta.setItemModel(new org.bukkit.NamespacedKey("mythicpets",type.name().toLowerCase()+"_stage_"+pet.evolutionStage()));
             meta.setLore(List.of(
                 ChatColor.GRAY+(pet==null?"Not owned":"Level "+pet.level()+" • "+pet.xp()+" XP"),
                 ChatColor.YELLOW+"Ability: "+type.ability(),
