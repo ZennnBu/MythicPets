@@ -1,0 +1,32 @@
+settings:
+  max-active-pets: 1
+  autosave-seconds: 60
+  follow-distance: 2.5
+  teleport-distance: 18.0
+  travel-xp-per-block: 0.08
+  travel-xp-interval-blocks: 5
+  combat-xp: 8
+  daily-reset-hour-utc: 0
+  allow-pet-pvp-damage: false
+  safe-worlds: []
+database:
+  type: sqlite
+  mysql:
+    host: localhost
+    port: 3306
+    database: mythicpets
+    username: root
+    password: ''
+  sqlite-file: pets.db
+resource-pack:
+  enabled: false
+  url: ''
+  sha1: ''
+progression:
+  max-level: 100
+  base-xp: 120
+  exponent: 2.12
+  growth:
+    min-scale: 0.45
+    max-scale: 2.35
+  evolution-levels: [25, 50, 75, 100]
