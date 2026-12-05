@@ -7,6 +7,7 @@ import me.mythicpets.data.PetRepository;
 import me.mythicpets.integration.MythicPetsExpansion;
 import me.mythicpets.listener.DailyQuestListener;
 import me.mythicpets.listener.PetListener;
+import me.mythicpets.listener.ResourcePackListener;
 import me.mythicpets.listener.XpItemListener;
 import me.mythicpets.menu.PetMenuListener;
 import me.mythicpets.pet.PetManager;
@@ -37,6 +38,7 @@ public final class MythicPets extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(new PetMenuListener(this, petManager, repository), this);
         Bukkit.getPluginManager().registerEvents(new DailyQuestListener(quests), this);
         Bukkit.getPluginManager().registerEvents(new XpItemListener(this, petManager), this);
+        Bukkit.getPluginManager().registerEvents(new ResourcePackListener(this), this);
         if (Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) {
             new MythicPetsExpansion(this).register();
             getLogger().info("PlaceholderAPI expansion registered.");
