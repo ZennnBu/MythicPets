@@ -1,14 +1,13 @@
 plugins {
     id 'java'
+    id 'com.gradleup.shadow' version '8.3.6'
 }
 
 group = 'me.mythicpets'
 version = '1.0.0'
 
 java {
-    toolchain {
-        languageVersion = JavaLanguageVersion.of(21)
-    }
+    toolchain { languageVersion = JavaLanguageVersion.of(21) }
 }
 
 repositories {
@@ -28,11 +27,15 @@ tasks.withType(JavaCompile).configureEach {
 
 processResources {
     filteringCharset = 'UTF-8'
-    filesMatching('plugin.yml') {
-        expand(version: project.version)
-    }
+    filesMatching('plugin.yml') { expand(version: project.version) }
 }
 
-jar {
+jar { archiveClassifier = 'plain' }
+
+shadowJar {
     archiveBaseName = 'MythicPets'
+    archiveClassifier = ''
+    relocate 'org.sqlite', 'me.mythicpets.libs.sqlite'
 }
+
+build { dependsOn shadowJar }
