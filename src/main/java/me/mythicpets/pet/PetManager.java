@@ -79,7 +79,7 @@ public final class PetManager {
         Location at = owner.getLocation().add(owner.getLocation().getDirection().multiply(-1.6)).add(0, 0.15, 0);
         ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
-        meta.setItemModel(new NamespacedKey(plugin, pet.type().name().toLowerCase()));
+        meta.setItemModel(new NamespacedKey(plugin, pet.type().name().toLowerCase() + "_stage_" + pet.evolutionStage()));
         meta.setDisplayName(ChatColor.GOLD + pet.name());
         item.setItemMeta(meta);
         ItemDisplay display = owner.getWorld().spawn(at, ItemDisplay.class, entity -> {
@@ -124,7 +124,7 @@ public final class PetManager {
         UUID id = displays.get(owner.getUniqueId());
         if (id != null) {
             var entity = owner.getWorld().getEntity(id);
-            if (entity instanceof ItemDisplay display) display.setTransformation(transformation(pet.scale()));
+            if (entity instanceof ItemDisplay display) {\n                display.setTransformation(transformation(pet.scale()));\n                ItemStack current = display.getItemStack();\n                ItemMeta meta = current.getItemMeta();\n                meta.setItemModel(new NamespacedKey(plugin, pet.type().name().toLowerCase() + "_stage_" + pet.evolutionStage()));\n                current.setItemMeta(meta);\n                display.setItemStack(current);\n            }
         }
         if (pet.level() > oldLevel) {
             owner.sendMessage(ChatColor.LIGHT_PURPLE + pet.name() + " reached level " + pet.level() + "!");
