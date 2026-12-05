@@ -2,20 +2,25 @@ package me.mythicpets.command;
 
 import me.mythicpets.MythicPets;
 import me.mythicpets.data.PetRepository;
-import me.mythicpets.menu.PetMenu;
 import me.mythicpets.pet.PetData;
 import me.mythicpets.pet.PetManager;
 import me.mythicpets.pet.PetType;
+import me.mythicpets.quest.DailyQuestManager;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Material;
 import org.bukkit.command.*;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
 import java.util.List;
 
 public final class PetsCommand implements CommandExecutor, TabCompleter {
-    private final MythicPets plugin; private final PetManager manager; private final PetRepository repository;
-    public PetsCommand(MythicPets plugin, PetManager manager, PetRepository repository) {
-        this.plugin = plugin; this.manager = manager; this.repository = repository;
+    private final MythicPets plugin; private final PetManager manager; private final PetRepository repository; private final DailyQuestManager quests;
+    public PetsCommand(MythicPets plugin, PetManager manager, PetRepository repository, DailyQuestManager quests) {
+        this.plugin = plugin; this.manager = manager; this.repository = repository; this.quests = quests;
     }
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player player)) { sender.sendMessage("Players only."); return true; }
@@ -54,18 +59,23 @@ public final class PetsCommand implements CommandExecutor, TabCompleter {
                 if (pet == null) player.sendMessage(ChatColor.RED + "Summon a pet first.");
                 else player.sendMessage(ChatColor.GOLD + pet.type().ability() + ChatColor.GRAY + ": " + pet.type().description());
             }
-            case "upgrade" -> player.sendMessage(ChatColor.YELLOW + "Earn XP through travel and combat. Evolution milestones: 25, 50, 75 and 100.");
+            case "quests" -> {
+                if (args.length > 1 && args[1].equalsIgnoreCase("claim")) quests.claim(player);
+                else quests.show(player);
+            }
+            case "upgrade" -> player.sendMessage(ChatColor.YELLOW + "Earn XP through travel, combat and daily quests. Evolution milestones: 25, 50, 75 and 100.");
             case "settings" -> player.sendMessage(ChatColor.GRAY + "Pet following is enabled. Use /pets despawn to dismiss your companion.");
-            default -> player.sendMessage(ChatColor.YELLOW + "Commands: /pets, summon <pet>, despawn, info, rename <name>, abilities, upgrade, settings, storage");
+            default -> player.sendMessage(ChatColor.YELLOW + "Commands: /pets, summon <pet>, despawn, info, rename <name>, abilities, quests [claim], upgrade, settings, storage");
         }
         return true;
     }
     private PetType parse(String input) { try { return PetType.parse(input); } catch (IllegalArgumentException ex) { return null; } }
     @Override public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-        if (args.length == 1) return List.of("summon","despawn","info","rename","storage","abilities","upgrade","settings")
+        if (args.length == 1) return List.of("summon","despawn","info","rename","storage","abilities","quests","upgrade","settings")
                 .stream().filter(s -> s.startsWith(args[0].toLowerCase())).toList();
         if (args.length == 2 && args[0].equalsIgnoreCase("summon")) return java.util.Arrays.stream(PetType.values())
                 .map(t -> t.name().toLowerCase()).filter(s -> s.startsWith(args[1].toLowerCase())).toList();
+        if (args.length == 2 && args[0].equalsIgnoreCase("quests")) return List.of("claim");
         return List.of();
     }
 }
