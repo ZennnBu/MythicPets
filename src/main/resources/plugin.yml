@@ -1,0 +1,23 @@
+name: MythicPets
+version: '${version}'
+main: me.mythicpets.MythicPets
+api-version: '1.21'
+author: Zennbu
+description: Advanced collectible pet progression and visual companion system.
+softdepend: [PlaceholderAPI]
+commands:
+  pets:
+    description: Open the MythicPets menu or manage your pets.
+    usage: /pets
+    permission: mythicpets.use
+  mpets:
+    description: MythicPets administration.
+    usage: /mpets
+    permission: mythicpets.admin
+permissions:
+  mythicpets.use:
+    default: true
+  mythicpets.summon:
+    default: true
+  mythicpets.admin:
+    default: op
