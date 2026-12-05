@@ -1,0 +1,44 @@
+package me.mythicpets;
+
+import me.mythicpets.command.MPetsCommand;
+import me.mythicpets.command.PetsCommand;
+import me.mythicpets.data.PetRepository;
+import me.mythicpets.listener.PetListener;
+import me.mythicpets.pet.PetManager;
+import org.bukkit.Bukkit;
+import org.bukkit.plugin.java.JavaPlugin;
+
+public final class MythicPets extends JavaPlugin {
+    private PetRepository repository;
+    private PetManager petManager;
+
+    @Override
+    public void onEnable() {
+        saveDefaultConfig();
+        repository = new PetRepository(this);
+        repository.open();
+        petManager = new PetManager(this, repository);
+
+        PetsCommand petsCommand = new PetsCommand(this, petManager, repository);
+        getCommand("pets").setExecutor(petsCommand);
+        getCommand("pets").setTabCompleter(petsCommand);
+        getCommand("mpets").setExecutor(new MPetsCommand(this, repository, petManager));
+
+        Bukkit.getPluginManager().registerEvents(new PetListener(this, petManager, repository), this);
+        petManager.start();
+        getLogger().info("MythicPets enabled. Loaded 8 pet archetypes.");
+    }
+
+    @Override
+    public void onDisable() {
+        if (petManager != null) petManager.shutdown();
+        if (repository != null) repository.close();
+    }
+
+    public void reloadPlugin() {
+        reloadConfig();
+        if (petManager != null) petManager.refreshSettings();
+    }
+
+    public PetManager pets() { return petManager; }
+}
