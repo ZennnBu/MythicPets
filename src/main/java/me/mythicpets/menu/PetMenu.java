@@ -20,10 +20,11 @@ public final class PetMenu implements InventoryHolder {
         for (int i = 0; i < PetType.values().length; i++) {
             PetType type = PetType.values()[i];
             PetData pet = owned.stream().filter(p -> p.type() == type).findFirst().orElse(null);
-            Material material = pet == null ? Material.GRAY_DYE : material(type.icon());
+            Material material = pet == null ? Material.GRAY_DYE : Material.PAPER;
             ItemStack item = new ItemStack(material);
             ItemMeta meta = item.getItemMeta();
             meta.setDisplayName((pet == null ? ChatColor.RED : ChatColor.GOLD) + type.displayName());
+            if (pet != null) meta.setItemModel(new org.bukkit.NamespacedKey("mythicpets", type.name().toLowerCase()));
             meta.setLore(List.of(
                     ChatColor.GRAY + (pet == null ? "Not owned" : "Level " + pet.level() + " • " + pet.xp() + " XP"),
                     ChatColor.YELLOW + type.ability(),
