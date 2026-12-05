@@ -23,6 +23,7 @@ public final class PetManager {
     private final Map<UUID, UUID> displays = new ConcurrentHashMap<>();
     private final Map<UUID, Location> lastTravel = new ConcurrentHashMap<>();
     private int taskId = -1;
+    private long tickCounter = 0;
     private long followDistance;
     private double teleportDistance;
 
@@ -136,6 +137,7 @@ public final class PetManager {
     }
 
     private void tick() {
+        tickCounter += 5;
         for (var entry : new ArrayList<>(active.entrySet())) {
             Player owner = Bukkit.getPlayer(entry.getKey());
             if (owner == null || !owner.isOnline()) { despawn(entry.getKey()); continue; }
@@ -168,7 +170,7 @@ public final class PetManager {
         if (player.getNoDamageTicks() > 0 && pet.type() == PetType.FROST_WOLF) {
             player.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 50, 0, true, false, true));
         }
-        if (Bukkit.getCurrentTick() % 1200 != 0) return;
+        if (tickCounter % 1200 != 0) return;
         switch (pet.type()) {
             case PHOENIX, CELESTIAL -> player.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 80, 0, true, true, true));
             case STONE_GOLEM -> player.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 80, 0, true, true, true));
