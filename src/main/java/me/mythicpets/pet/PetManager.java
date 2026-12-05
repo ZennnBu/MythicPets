@@ -78,7 +78,7 @@ public final class PetManager {
         Location at = owner.getLocation().add(owner.getLocation().getDirection().multiply(-1.6)).add(0, 0.15, 0);
         ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
-        meta.setCustomModelData(1000 + pet.type().ordinal());
+        meta.setItemModel(new NamespacedKey(plugin, pet.type().name().toLowerCase()));
         meta.setDisplayName(ChatColor.GOLD + pet.name());
         item.setItemMeta(meta);
         ItemDisplay display = owner.getWorld().spawn(at, ItemDisplay.class, entity -> {
