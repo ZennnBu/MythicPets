@@ -3,18 +3,19 @@
 A modular pet collection and progression plugin for Paper 1.21.11 / Java 21.
 
 ## Features
-- Eight collectible pet types with distinct passive abilities.
+- Eight collectible pet types with individual base stats and passive abilities.
 - Pet levels 1–100, steep XP progression and continuous visual scale growth.
-- Evolution milestone effects at levels 25, 50, 75 and 100.
+- Five visual model stages, changing at levels 1, 25, 50, 75 and 100.
 - Custom 3D item-display models supplied in the resource-pack folder.
 - XP from travel and hostile-mob defeats, daily explorer/hunter quests, and consumable XP crystals.
 - Collection GUI, pet profile/info, rename, summon and despawn.
 - SQLite by default, optional MySQL configuration.
-- Optional PlaceholderAPI expansion planned as a soft dependency.
-- UUID-based ownership, async database operations and autosaved quest progress.
+- Optional PlaceholderAPI expansion.
+- Public Java integration facade.
+- UUID-based ownership, asynchronous database operations and autosaved quest progress.
 
 ## Build
-Run gradle clean build. The distributable shaded JAR is build/libs/MythicPets-1.0.0.jar.
+Run Gradle 8.14.3 with gradle clean build. The distributable shaded JAR is build/libs/MythicPets-1.0.0.jar.
 
 ## Install
 1. Put the JAR in the server's plugins folder.
@@ -47,7 +48,24 @@ Run gradle clean build. The distributable shaded JAR is build/libs/MythicPets-1.
 SQLite is the default. Set database.type: mysql and fill in database.mysql to use MySQL. Back up the database before changing providers.
 
 ## Resource pack
-The starter pack is in resource-pack/. Zip the contents of that folder so pack.mcmeta is at the ZIP root, upload it to HTTPS hosting, then set resource-pack.url and the matching SHA-1 in the plugin config. Players must accept the server pack. Models are cuboid starter meshes and can be replaced with Blockbench exports while keeping the item model IDs under assets/mythicpets/items/.
+The starter pack is in resource-pack/. The GitHub Actions build creates MythicPets-ResourcePack.zip with pack.mcmeta at the ZIP root. Upload it to HTTPS hosting, then set resource-pack.enabled to true, resource-pack.url and the matching SHA-1 in the plugin config. Players must accept the server pack. Models are cuboid starter meshes and can be replaced with Blockbench exports while keeping the item model IDs under assets/mythicpets/items/.
+
+## PlaceholderAPI
+Available placeholders:
+- %mythicpets_has_pet%
+- %mythicpets_pet_name%
+- %mythicpets_pet_type%
+- %mythicpets_pet_level%
+- %mythicpets_pet_xp%
+- %mythicpets_pet_ability%
+- %mythicpets_pet_evolution%
+
+## Developer API
+Use MythicPetsAPI from the plugin instance:
+- getPets(UUID) returns CompletableFuture<List<PetData>>
+- givePet(UUID, PetType) returns CompletableFuture<PetData>
+- getActivePet(UUID) returns the active pet or null
+- addExperience(Player, long) adds XP to the active pet
 
 ## Permissions
 - mythicpets.use — default true
