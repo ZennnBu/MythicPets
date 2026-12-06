@@ -403,7 +403,7 @@ public final class PetRepository {
                                 PetType.valueOf(rs.getString(2)), rs.getString(3), rs.getInt(4), rs.getLong(5)));
                     }
                 }
-                if (selected.size() != 2 || selected.get(0).type() != selected.get(1).type()) {
+                if (selected.size() != 2) {
                     connection.rollback(); connection.setAutoCommit(oldAutoCommit); return false;
                 }
                 int level = Math.max(1, Math.min(100, (selected.get(0).level() + selected.get(1).level()) / 2));
@@ -426,6 +426,57 @@ public final class PetRepository {
                 try { connection.rollback(); connection.setAutoCommit(oldAutoCommit); } catch (SQLException ignored) {}
                 throw new CompletionException(ex);
             }
+        }, executor);
+    }
+
+    public CompletableFuture<Boolean> swapPets(UUID firstOwner, UUID firstPet, UUID secondOwner, UUID secondPet) {
+        if (firstOwner.equals(secondOwner) || firstPet.equals(secondPet)) return CompletableFuture.completedFuture(false);
+        return CompletableFuture.supplyAsync(() -> {
+            boolean oldAutoCommit = true;
+            try {
+                oldAutoCommit = connection.getAutoCommit(); connection.setAutoCommit(false);
+                try (PreparedStatement check = connection.prepareStatement("SELECT COUNT(*) FROM pets WHERE (id=? AND owner_uuid=?) OR (id=? AND owner_uuid=?)")) {
+                    check.setString(1, firstPet.toString()); check.setString(2, firstOwner.toString());
+                    check.setString(3, secondPet.toString()); check.setString(4, secondOwner.toString());
+                    try (ResultSet rs = check.executeQuery()) {
+                        if (!rs.next() || rs.getInt(1) != 2) { connection.rollback(); connection.setAutoCommit(oldAutoCommit); return false; }
+                    }
+                }
+                try (PreparedStatement update = connection.prepareStatement("UPDATE pets SET owner_uuid=? WHERE id=? AND owner_uuid=?")) {
+                    update.setString(1, secondOwner.toString()); update.setString(2, firstPet.toString()); update.setString(3, firstOwner.toString());
+                    if (update.executeUpdate() != 1) { connection.rollback(); connection.setAutoCommit(oldAutoCommit); return false; }
+                }
+                try (PreparedStatement update = connection.prepareStatement("UPDATE pets SET owner_uuid=? WHERE id=? AND owner_uuid=?")) {
+                    update.setString(1, firstOwner.toString()); update.setString(2, secondPet.toString()); update.setString(3, secondOwner.toString());
+                    if (update.executeUpdate() != 1) { connection.rollback(); connection.setAutoCommit(oldAutoCommit); return false; }
+                }
+                try (PreparedStatement clear = connection.prepareStatement("DELETE FROM pet_cosmetics WHERE pet_id=? OR pet_id=?")) {
+                    clear.setString(1, firstPet.toString()); clear.setString(2, secondPet.toString()); clear.executeUpdate();
+                }
+                try (PreparedStatement clear = connection.prepareStatement("DELETE FROM pet_teams WHERE pet_id=? OR pet_id=?")) {
+                    clear.setString(1, firstPet.toString()); clear.setString(2, secondPet.toString()); clear.executeUpdate();
+                }
+                logTransaction(firstOwner, "TRADE_OUT", 0, firstPet.toString());
+                logTransaction(secondOwner, "TRADE_OUT", 0, secondPet.toString());
+                connection.commit(); connection.setAutoCommit(oldAutoCommit); return true;
+            } catch (SQLException ex) {
+                try { connection.rollback(); connection.setAutoCommit(oldAutoCommit); } catch (SQLException ignored) {}
+                throw new CompletionException(ex);
+            }
+        }, executor);
+    }
+
+    public CompletableFuture<PetData> getTeamPet(UUID owner, int slot) {
+        return CompletableFuture.supplyAsync(() -> {
+            try (PreparedStatement ps = connection.prepareStatement(
+                    "SELECT p.id,p.pet_type,p.pet_name,p.level,p.xp FROM pet_teams t JOIN pets p ON p.id=t.pet_id WHERE t.owner_uuid=? AND t.team_slot=? AND p.owner_uuid=?")) {
+                ps.setString(1, owner.toString()); ps.setInt(2, slot); ps.setString(3, owner.toString());
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) return null;
+                    return new PetData(UUID.fromString(rs.getString(1)), owner, PetType.valueOf(rs.getString(2)),
+                            rs.getString(3), rs.getInt(4), rs.getLong(5));
+                }
+            } catch (SQLException ex) { throw new CompletionException(ex); }
         }, executor);
     }
 
