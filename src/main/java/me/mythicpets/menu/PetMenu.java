@@ -23,15 +23,15 @@ public final class PetMenu implements InventoryHolder {
         for (int i = 0; i < PetType.values().length; i++) {
             PetType type = PetType.values()[i];
             PetData pet = owned.stream().filter(p -> p.type() == type).findFirst().orElse(null);
-            ItemStack item = new ItemStack(Material.PAPER);
+            PetType form = pet == null ? type : pet.form();\n            ItemStack item = new ItemStack(Material.PAPER);
             ItemMeta meta = item.getItemMeta();
-            meta.setItemModel(new NamespacedKey(plugin, type.name().toLowerCase() + "_stage_" + (pet == null ? 4 : pet.evolutionStage())));
-            meta.setDisplayName((pet == null ? ChatColor.GRAY : ChatColor.LIGHT_PURPLE) + "✦ " + type.displayName());
+            meta.setItemModel(new NamespacedKey(plugin, form.name().toLowerCase() + "_stage_" + (pet == null ? 4 : pet.evolutionStage())));
+            meta.setDisplayName((pet == null ? ChatColor.GRAY : ChatColor.LIGHT_PURPLE) + "✦ " + form.displayName());
             meta.setLore(List.of(
                 ChatColor.DARK_PURPLE + (pet == null ? "LOCKED • MYTHICAL CREATURE" : "OWNED • LEVEL " + pet.level()),
-                ChatColor.GRAY + "Ability: " + ChatColor.AQUA + type.ability(),
-                ChatColor.GRAY + "HP " + type.health() + "  ATK " + type.attack() + "  DEF " + type.defense(),
-                ChatColor.DARK_GRAY + type.description(), "",
+                ChatColor.GRAY + "Ability: " + ChatColor.AQUA + form.ability(),
+                ChatColor.GRAY + "HP " + form.health() + "  ATK " + form.attack() + "  DEF " + form.defense(),
+                ChatColor.DARK_GRAY + form.description(), "",
                 pet == null ? ChatColor.RED + "Not unlocked" : ChatColor.GREEN + "Click to summon",
                 ChatColor.YELLOW + "Shift + Right Click your pet to interact"
             ));
