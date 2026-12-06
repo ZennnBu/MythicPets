@@ -95,8 +95,8 @@ public final class PetManager {
         Location at = owner.getLocation().clone().subtract(owner.getLocation().getDirection().multiply(1.6)).add(0, 0.15, 0);
         ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
-        meta.setItemModel(new NamespacedKey(plugin, pet.type().name().toLowerCase(Locale.ROOT) + "_stage_" + pet.evolutionStage()));
-        meta.setDisplayName(ChatColor.GOLD + pet.name());
+        meta.setItemModel(new NamespacedKey(plugin, pet.form().name().toLowerCase(Locale.ROOT) + "_stage_" + pet.evolutionStage()));
+        meta.setDisplayName(ChatColor.GOLD + (pet.type() == PetType.BASIC ? pet.form().displayName() : pet.name()));
         item.setItemMeta(meta);
         ItemDisplay display = owner.getWorld().spawn(at, ItemDisplay.class, entity -> {
             entity.setItemStack(item);
@@ -170,7 +170,7 @@ public final class PetManager {
                 display.setTransformation(transformation(scale(pet)));
                 ItemStack current = display.getItemStack();
                 ItemMeta meta = current.getItemMeta();
-                meta.setItemModel(new NamespacedKey(plugin, pet.type().name().toLowerCase(Locale.ROOT) + "_stage_" + pet.evolutionStage()));
+                meta.setItemModel(new NamespacedKey(plugin, pet.form().name().toLowerCase(Locale.ROOT) + "_stage_" + pet.evolutionStage()));
                 meta.setDisplayName(ChatColor.GOLD + pet.name());
                 current.setItemMeta(meta);
                 display.setItemStack(current);
@@ -267,7 +267,7 @@ public final class PetManager {
         double petScale = scale(pet);
         Location center = display.getLocation().add(0, Math.max(0.35, petScale * 0.45), 0);
         double phase = tickCounter * 0.045;
-        Color color = switch (pet.type()) {
+        Color color = switch (pet.form()) {
             case BASIC, FIRE_DRAGON -> Color.fromRGB(255, 92, 20);
             case FROST_WOLF -> Color.fromRGB(80, 220, 255);
             case PHOENIX -> Color.fromRGB(255, 170, 35);
@@ -299,7 +299,7 @@ public final class PetManager {
             player.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 50, 0, true, false, true));
         }
         if (tickCounter % 1200 != 0) return;
-        switch (pet.type()) {
+        switch (pet.form()) {
             case BASIC -> { }
             case PHOENIX, CELESTIAL -> player.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 80, 0, true, true, true));
             case STONE_GOLEM -> player.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 80, 0, true, true, true));
