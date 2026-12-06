@@ -3,6 +3,7 @@ package me.mythicpets.menu;
 import me.mythicpets.MythicPets;
 import me.mythicpets.pet.PetData;
 import me.mythicpets.pet.PetManager;
+import me.mythicpets.pet.PetType;
 import org.bukkit.ChatColor;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Interaction;
@@ -39,7 +40,8 @@ public final class PetInteractionListener implements Listener {
             return;
         }
         double maxScale = plugin.getConfig().getDouble("settings.giant-max-scale", 8.0);
-        PetInteractionMenu.open(player, pet, pet.scale(maxScale));
+        double minScale = pet.type() == PetType.BASIC ? 2.0 : 2.25;
+        PetInteractionMenu.open(player, pet, pet.scale(minScale, maxScale));
     }
 
     @EventHandler
