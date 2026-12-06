@@ -150,6 +150,7 @@ public final class PetsCommand implements CommandExecutor, TabCompleter {
                 String plain = ChatColor.stripColor(pet.name());
                 pet.name(color + plain);
                 repository.save(pet);
+                repository.setPetColor(player.getUniqueId(), pet.id(), color.name());
                 manager.refreshActive(player);
                 player.sendMessage(ChatColor.GREEN + "Pet name color updated.");
             }
@@ -227,7 +228,7 @@ public final class PetsCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(ChatColor.WHITE + "/pets gift, trade, fusion, team, color");
         if (sender.hasPermission("mythicpets.admin")) {
             sender.sendMessage(ChatColor.GOLD + "Admin: " + ChatColor.WHITE + "/pets all basic");
-            sender.sendMessage(ChatColor.WHITE + "/mpets give, xp, level, xpitem, reload, pack");
+            sender.sendMessage(ChatColor.WHITE + "/mpets give, xp, level, xpitem, coins, reload, pack");
         }
         sender.sendMessage(ChatColor.GRAY + "Alias: /MythicPets");
     }
