@@ -41,6 +41,10 @@ public final class PetRepository {
                     : "CREATE TABLE IF NOT EXISTS pets (id TEXT PRIMARY KEY, owner_uuid TEXT NOT NULL, pet_type TEXT NOT NULL, pet_name TEXT NOT NULL, level INTEGER NOT NULL, xp INTEGER NOT NULL, created_at INTEGER NOT NULL)";
                 st.executeUpdate(schema);
                 if(!mysql) st.executeUpdate("CREATE INDEX IF NOT EXISTS idx_pets_owner ON pets(owner_uuid)");
+                String pvpSchema = mysql
+                    ? "CREATE TABLE IF NOT EXISTS pvp_kill_progress (killer_uuid VARCHAR(36) NOT NULL, victim_uuid VARCHAR(36) NOT NULL, kills INT NOT NULL, last_kill BIGINT NOT NULL, PRIMARY KEY(killer_uuid,victim_uuid))"
+                    : "CREATE TABLE IF NOT EXISTS pvp_kill_progress (killer_uuid TEXT NOT NULL, victim_uuid TEXT NOT NULL, kills INTEGER NOT NULL, last_kill INTEGER NOT NULL, PRIMARY KEY(killer_uuid,victim_uuid))";
+                st.executeUpdate(pvpSchema);
             }
         } catch(SQLException ex) {
             plugin.getLogger().log(Level.SEVERE,"Could not open MythicPets database",ex);
@@ -79,9 +83,118 @@ public final class PetRepository {
         PetData pet=new PetData(UUID.randomUUID(),owner,type,type.displayName(),1,0);
         return save(pet).thenApply(v->pet);
     }
+
+    public CompletableFuture<Void> ensureBasicPet(UUID owner) {
+        return load(owner).thenCompose(existing -> existing.isEmpty() ? create(owner, PetType.BASIC).thenApply(p -> null)
+                : CompletableFuture.completedFuture(null));
+    }
+
+    public CompletableFuture<Void> addXpToBestPet(UUID owner, long amount) {
+        if (amount <= 0) return CompletableFuture.completedFuture(null);
+        return load(owner).thenCompose(pets -> {
+            PetData best = pets.stream().max(Comparator.comparingInt(PetData::level).thenComparingLong(PetData::xp)).orElse(null);
+            if (best == null) return create(owner, PetType.BASIC).thenCompose(p -> { p.addXp(amount); return save(p); });
+            best.addXp(amount);
+            return save(best);
+        });
+    }
+
     public CompletableFuture<Boolean> owns(UUID owner,PetType type) {
         return load(owner).thenApply(list->list.stream().anyMatch(p->p.type()==type));
     }
+
+    public CompletableFuture<PvpKillResult> recordPvpKill(UUID killer, UUID victim, int requiredKills, long cooldownMillis) {
+        return CompletableFuture.supplyAsync(() -> {
+            long now = System.currentTimeMillis();
+            boolean oldAutoCommit;
+            try {
+                oldAutoCommit = connection.getAutoCommit();
+                connection.setAutoCommit(false);
+                int kills = 0;
+                long lastKill = 0;
+                try (PreparedStatement ps = connection.prepareStatement(
+                        "SELECT kills,last_kill FROM pvp_kill_progress WHERE killer_uuid=? AND victim_uuid=?")) {
+                    ps.setString(1, killer.toString()); ps.setString(2, victim.toString());
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) { kills = rs.getInt(1); lastKill = rs.getLong(2); }
+                    }
+                }
+                if (lastKill > 0 && now - lastKill < cooldownMillis) {
+                    connection.rollback();
+                    connection.setAutoCommit(oldAutoCommit);
+                    return new PvpKillResult(kills, false, 0, true);
+                }
+                kills++;
+                if (kills < requiredKills) {
+                    upsertKillProgress(killer, victim, kills, now);
+                    connection.commit();
+                    connection.setAutoCommit(oldAutoCommit);
+                    return new PvpKillResult(kills, false, 0, false);
+                }
+
+                long transferredXp = 0;
+                String victimPetSql = "SELECT id,pet_type,pet_name,level,xp FROM pets WHERE owner_uuid=? ORDER BY level DESC,xp DESC";
+                try (PreparedStatement ps = connection.prepareStatement(victimPetSql)) {
+                    ps.setString(1, victim.toString());
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) {
+                            PetData lost = new PetData(UUID.fromString(rs.getString(1)), victim,
+                                    PetType.valueOf(rs.getString(2)), rs.getString(3), rs.getInt(4), rs.getLong(5));
+                            transferredXp = lost.totalXp();
+                        }
+                    }
+                }
+                try (PreparedStatement ps = connection.prepareStatement("DELETE FROM pets WHERE owner_uuid=?")) {
+                    ps.setString(1, victim.toString()); ps.executeUpdate();
+                }
+                insertPet(new PetData(UUID.randomUUID(), victim, PetType.BASIC, PetType.BASIC.displayName(), 1, 0));
+                if (transferredXp > 0) addXpToBestPetInsideTransaction(killer, transferredXp);
+                upsertKillProgress(killer, victim, 0, now);
+                connection.commit();
+                connection.setAutoCommit(oldAutoCommit);
+                return new PvpKillResult(requiredKills, true, transferredXp, false);
+            } catch (SQLException ex) {
+                try { connection.rollback(); connection.setAutoCommit(true); } catch (SQLException ignored) {}
+                throw new CompletionException(ex);
+            }
+        }, executor);
+    }
+
+    private void upsertKillProgress(UUID killer, UUID victim, int kills, long now) throws SQLException {
+        String sql = mysql
+                ? "INSERT INTO pvp_kill_progress(killer_uuid,victim_uuid,kills,last_kill) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE kills=VALUES(kills),last_kill=VALUES(last_kill)"
+                : "INSERT INTO pvp_kill_progress(killer_uuid,victim_uuid,kills,last_kill) VALUES(?,?,?,?) ON CONFLICT(killer_uuid,victim_uuid) DO UPDATE SET kills=excluded.kills,last_kill=excluded.last_kill";
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setString(1, killer.toString()); ps.setString(2, victim.toString());
+            ps.setInt(3, kills); ps.setLong(4, now); ps.executeUpdate();
+        }
+    }
+
+    private void addXpToBestPetInsideTransaction(UUID owner, long amount) throws SQLException {
+        PetData best = null;
+        try (PreparedStatement ps = connection.prepareStatement(
+                "SELECT id,pet_type,pet_name,level,xp FROM pets WHERE owner_uuid=? ORDER BY level DESC,xp DESC")) {
+            ps.setString(1, owner.toString());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) best = new PetData(UUID.fromString(rs.getString(1)), owner,
+                        PetType.valueOf(rs.getString(2)), rs.getString(3), rs.getInt(4), rs.getLong(5));
+            }
+        }
+        if (best == null) best = new PetData(UUID.randomUUID(), owner, PetType.BASIC, PetType.BASIC.displayName(), 1, 0);
+        best.addXp(amount);
+        insertPet(best);
+    }
+
+    private void insertPet(PetData pet) throws SQLException {
+        try (PreparedStatement ps = connection.prepareStatement(
+                "INSERT INTO pets(id,owner_uuid,pet_type,pet_name,level,xp,created_at) VALUES(?,?,?,?,?,?,?)")) {
+            ps.setString(1, pet.id().toString()); ps.setString(2, pet.owner().toString());
+            ps.setString(3, pet.type().name()); ps.setString(4, pet.name());
+            ps.setInt(5, pet.level()); ps.setLong(6, pet.xp()); ps.setLong(7, System.currentTimeMillis());
+            ps.executeUpdate();
+        }
+    }
+
     public CompletableFuture<Void> delete(UUID petId,UUID owner) {
         return CompletableFuture.runAsync(()->{
             try(PreparedStatement ps=connection.prepareStatement("DELETE FROM pets WHERE id=? AND owner_uuid=?")) {
@@ -89,6 +202,7 @@ public final class PetRepository {
             } catch(SQLException ex){throw new CompletionException(ex);}
         },executor);
     }
+
     public void close() {
         executor.shutdown();
         try {
