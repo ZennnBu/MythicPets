@@ -369,6 +369,20 @@ public final class PetRepository {
             boolean oldAutoCommit = true;
             try {
                 oldAutoCommit = connection.getAutoCommit(); connection.setAutoCommit(false);
+                String petType;
+                try (PreparedStatement find = connection.prepareStatement("SELECT pet_type FROM pets WHERE id=? AND owner_uuid=?")) {
+                    find.setString(1, petId.toString()); find.setString(2, from.toString());
+                    try (ResultSet rs = find.executeQuery()) {
+                        if (!rs.next()) { connection.rollback(); connection.setAutoCommit(oldAutoCommit); return false; }
+                        petType = rs.getString(1);
+                    }
+                }
+                try (PreparedStatement duplicate = connection.prepareStatement("SELECT 1 FROM pets WHERE owner_uuid=? AND pet_type=?")) {
+                    duplicate.setString(1, to.toString()); duplicate.setString(2, petType);
+                    try (ResultSet rs = duplicate.executeQuery()) {
+                        if (rs.next()) { connection.rollback(); connection.setAutoCommit(oldAutoCommit); return false; }
+                    }
+                }
                 try (PreparedStatement ps = connection.prepareStatement("UPDATE pets SET owner_uuid=? WHERE id=? AND owner_uuid=?")) {
                     ps.setString(1, to.toString()); ps.setString(2, petId.toString()); ps.setString(3, from.toString());
                     if (ps.executeUpdate() != 1) { connection.rollback(); connection.setAutoCommit(oldAutoCommit); return false; }
@@ -405,6 +419,12 @@ public final class PetRepository {
                 }
                 if (selected.size() != 2) {
                     connection.rollback(); connection.setAutoCommit(oldAutoCommit); return false;
+                }
+                try (PreparedStatement check = connection.prepareStatement("SELECT 1 FROM pets WHERE owner_uuid=? AND pet_type=?")) {
+                    check.setString(1, owner.toString()); check.setString(2, resultType.name());
+                    try (ResultSet rs = check.executeQuery()) {
+                        if (rs.next()) { connection.rollback(); connection.setAutoCommit(oldAutoCommit); return false; }
+                    }
                 }
                 int level = Math.max(1, Math.min(100, (selected.get(0).level() + selected.get(1).level()) / 2));
                 long xp = Math.min(selected.get(0).xp(), selected.get(1).xp());
