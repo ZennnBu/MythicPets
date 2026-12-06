@@ -9,6 +9,11 @@ A modular pet collection and progression plugin for Paper 1.21.11 / Java 21.
 - Custom 3D item-display models supplied in the resource-pack folder.
 - XP from travel and hostile-mob defeats, daily explorer/hunter quests, and consumable XP crystals.
 - Collection GUI, pet profile/info, rename, summon and despawn.
+- Mythic Coins economy with persistent balances, admin controls and transaction history.
+- Market GUI with buy/sell listings, dynamic level-and-rarity sale values and purchase confirmation.
+- Pet gifts and player-to-player pet swaps with recipient acceptance and transactional ownership changes.
+- Pet fusion: combine two different owned pets to create the next archetype above the higher-tier input.
+- Three saved team slots for quick pet switching and persistent custom pet name colors.
 - SQLite by default, optional MySQL configuration.
 - Optional PlaceholderAPI expansion.
 - Public Java integration facade.
@@ -35,17 +40,28 @@ Run Gradle 8.14.3 with gradle clean build. The distributable shaded JAR is build
 - /pets upgrade — progression guidance
 - /pets settings — companion settings
 - /pets storage — collection/storage GUI
+- /pets market — open the Mythic Coins market
+- /pets gift <player> <pet> — offer a pet gift; recipient uses /pets gift accept or /pets gift deny
+- /pets trade <player> <your-pet> <their-pet> — offer a pet swap; recipient uses /pets trade accept or /pets trade deny
+- /pets fusion <pet-one> <pet-two> — fuse two different owned pets into the next tier above the higher input
+- /pets team set <1-3> <pet> — save a pet to a team slot
+- /pets team summon <1-3> — summon a saved team pet
+- /pets color <color> — set the active pet name color
 
 ## Admin commands
 - /mpets give <player> <pet>
 - /mpets xp <player> <amount>
 - /mpets level <player> <level>
 - /mpets xpitem <player> <amount>
+- /mpets coins give <player> <amount>
+- /mpets coins take <player> <amount>
+- /mpets coins set <player> <amount>
+- /mpets coins check <player>
 - /mpets reload
 - /mpets pack
 
 ## Database
-SQLite is the default. Set database.type: mysql and fill in database.mysql to use MySQL. Back up the database before changing providers.
+SQLite is the default. Set database.type: mysql and fill in database.mysql to use MySQL. Mythic Coins, market history, team slots and pet cosmetic metadata are stored in the same database. Back up the database before changing providers.
 
 ## Resource pack
 The starter pack is in resource-pack/. The GitHub Actions build creates MythicPets-ResourcePack.zip with pack.mcmeta at the ZIP root. Upload it to HTTPS hosting, then set resource-pack.enabled to true, resource-pack.url and the matching SHA-1 in the plugin config. Players must accept the server pack. Models are cuboid starter meshes and can be replaced with Blockbench exports while keeping the item model IDs under assets/mythicpets/items/.
