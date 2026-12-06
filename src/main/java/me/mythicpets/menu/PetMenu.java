@@ -23,7 +23,8 @@ public final class PetMenu implements InventoryHolder {
         for (int i = 0; i < PetType.values().length; i++) {
             PetType type = PetType.values()[i];
             PetData pet = owned.stream().filter(p -> p.type() == type).findFirst().orElse(null);
-            PetType form = pet == null ? type : pet.form();\n            ItemStack item = new ItemStack(Material.PAPER);
+            PetType form = pet == null ? type : pet.form();
+            ItemStack item = new ItemStack(Material.PAPER);
             ItemMeta meta = item.getItemMeta();
             meta.setItemModel(new NamespacedKey(plugin, form.name().toLowerCase() + "_stage_" + (pet == null ? 4 : pet.evolutionStage())));
             meta.setDisplayName((pet == null ? ChatColor.GRAY : ChatColor.LIGHT_PURPLE) + "✦ " + form.displayName());
