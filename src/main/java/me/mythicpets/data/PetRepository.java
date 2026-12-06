@@ -180,9 +180,19 @@ public final class PetRepository {
                         PetType.valueOf(rs.getString(2)), rs.getString(3), rs.getInt(4), rs.getLong(5));
             }
         }
-        if (best == null) best = new PetData(UUID.randomUUID(), owner, PetType.BASIC, PetType.BASIC.displayName(), 1, 0);
-        best.addXp(amount);
-        insertPet(best);
+        if (best == null) {
+            best = new PetData(UUID.randomUUID(), owner, PetType.BASIC, PetType.BASIC.displayName(), 1, 0);
+            best.addXp(amount);
+            insertPet(best);
+        } else {
+            best.addXp(amount);
+            try (PreparedStatement update = connection.prepareStatement("UPDATE pets SET level=?,xp=? WHERE id=?")) {
+                update.setInt(1, best.level());
+                update.setLong(2, best.xp());
+                update.setString(3, best.id().toString());
+                update.executeUpdate();
+            }
+        }
     }
 
     private void insertPet(PetData pet) throws SQLException {
