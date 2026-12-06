@@ -264,33 +264,33 @@ public final class PetManager {
 
     private void renderGalaxy(Player owner, ItemDisplay display, PetData pet) {
         if (!plugin.getConfig().getBoolean("settings.galaxy-particles", true)) return;
+
+        // Dense flame aura around the pet; only flame particles are used.
         double petScale = scale(pet);
-        Location center = display.getLocation().add(0, Math.max(0.35, petScale * 0.45), 0);
-        double phase = tickCounter * 0.045;
-        Color color = switch (pet.form()) {
-            case BASIC, FIRE_DRAGON -> Color.fromRGB(255, 92, 20);
-            case FROST_WOLF -> Color.fromRGB(80, 220, 255);
-            case PHOENIX -> Color.fromRGB(255, 170, 35);
-            case STONE_GOLEM -> Color.fromRGB(155, 145, 125);
-            case SHADOW_PANTHER -> Color.fromRGB(125, 35, 190);
-            case THUNDER_DRAGON -> Color.fromRGB(70, 145, 255);
-            case CELESTIAL -> Color.fromRGB(255, 245, 150);
-            case VOID_BEAST -> Color.fromRGB(150, 45, 255);
-        };
-        double radius = Math.min(3.2, 0.65 + petScale * 0.34);
-        for (int i = 0; i < 3; i++) {
-            double angle = phase + i * (Math.PI * 2 / 3);
+        Location center = display.getLocation().add(0, Math.max(0.35, petScale * 0.42), 0);
+        double phase = tickCounter * 0.075;
+        double radius = Math.min(2.8, 0.55 + petScale * 0.28);
+
+        for (int i = 0; i < 12; i++) {
+            double angle = phase + i * (Math.PI * 2.0 / 12.0);
+            double height = Math.sin(phase * 1.3 + i * 0.8) * Math.min(1.15, petScale * 0.16);
             Location point = center.clone().add(
                     Math.cos(angle) * radius,
-                    Math.sin(phase * 1.4 + i * 2.1) * Math.min(1.3, petScale * 0.18),
-                    Math.sin(angle) * radius);
-            owner.getWorld().spawnParticle(Particle.DUST, point, 1, 0, 0, 0, 0,
-                    new Particle.DustOptions(color, 1.25f));
-            if (i == 0) owner.getWorld().spawnParticle(Particle.END_ROD, point, 1, 0.03, 0.03, 0.03, 0);
+                    height,
+                    Math.sin(angle) * radius
+            );
+            owner.getWorld().spawnParticle(Particle.FLAME, point, 2, 0.08, 0.12, 0.08, 0.015);
         }
-        if (tickCounter % 20 == 0) {
-            owner.getWorld().spawnParticle(Particle.PORTAL, center, 3, radius * 0.35,
-                    Math.max(0.2, petScale * 0.12), radius * 0.35, 0.02);
+
+        // A second, tighter flame ring gives larger pets a fuller aura.
+        for (int i = 0; i < 6; i++) {
+            double angle = -phase * 1.4 + i * (Math.PI * 2.0 / 6.0);
+            Location point = center.clone().add(
+                    Math.cos(angle) * radius * 0.48,
+                    Math.cos(phase + i) * 0.35,
+                    Math.sin(angle) * radius * 0.48
+            );
+            owner.getWorld().spawnParticle(Particle.FLAME, point, 1, 0.04, 0.08, 0.04, 0.01);
         }
     }
 
