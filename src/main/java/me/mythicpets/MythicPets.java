@@ -10,6 +10,7 @@ import me.mythicpets.listener.PetListener;
 import me.mythicpets.listener.ResourcePackListener;
 import me.mythicpets.listener.XpItemListener;
 import me.mythicpets.menu.PetMenuListener;
+import me.mythicpets.menu.PetMarketListener;
 import me.mythicpets.pet.PetManager;
 import me.mythicpets.quest.DailyQuestManager;
 import org.bukkit.Bukkit;
@@ -36,6 +37,7 @@ public final class MythicPets extends JavaPlugin {
 
         Bukkit.getPluginManager().registerEvents(new PetListener(this, petManager, repository), this);
         Bukkit.getPluginManager().registerEvents(new PetMenuListener(this, petManager, repository), this);
+        Bukkit.getPluginManager().registerEvents(new PetMarketListener(this, repository, petManager), this);
         Bukkit.getPluginManager().registerEvents(new me.mythicpets.menu.PetInteractionListener(this, petManager), this);
         Bukkit.getPluginManager().registerEvents(new DailyQuestListener(quests), this);
         Bukkit.getPluginManager().registerEvents(new XpItemListener(this, petManager), this);
