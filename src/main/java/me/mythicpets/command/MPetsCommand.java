@@ -103,7 +103,7 @@ public final class MPetsCommand implements CommandExecutor {
                                             : ChatColor.RED + "Transaction failed (insufficient balance or balance limit).")));
                 } else sender.sendMessage(ChatColor.RED + "Use give, take, set or check.");
             }
-            case "admin" -> sender.sendMessage(ChatColor.GOLD + "Admin tools: give, xp, level, xpitem, reload, pack");
+            case "admin" -> sender.sendMessage(ChatColor.GOLD + "Admin tools: give, xp, level, xpitem, coins give/take/set/check, reload, pack");
             default -> sender.sendMessage(ChatColor.RED + "Unknown subcommand.");
         }
         return true;
