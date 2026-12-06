@@ -74,3 +74,29 @@ Use MythicPetsAPI from the plugin instance:
 
 ## Compatibility
 Built for Paper 1.21.11 and Java 21. PlaceholderAPI is optional. The plugin does not require NMS or a paid model engine.
+
+## Starter Pet & PvP Progression
+
+- Every player receives the same **Basic Ember** starter pet when they first join.
+- Basic Ember is intentionally weak and is rendered at **2.0 blocks** tall.
+- Other pets scale from 2.25 blocks up to the configured maximum (default 4.5).
+- All pet evolution models receive a flame-themed palette during resource-pack packaging.
+- PvP progression is tracked separately for each killer/victim pair. Kills against different players never combine.
+- After the same opponent has been defeated five qualifying times, the killer receives the defeated pet's accumulated lifetime XP.
+- The defeated player's pet collection is reset to a fresh Basic Ember, which is summoned after respawn.
+- A configurable per-pair cooldown helps reduce rapid kill farming.
+
+Relevant configuration:
+
+```yaml
+settings:
+  giant-max-scale: 4.5
+  basic-pet-scale: 2.0
+  other-pet-min-scale: 2.25
+  pvp-kills-required: 5
+  pvp-kill-cooldown-seconds: 15
+progression:
+  first-join-pet: BASIC
+```
+
+The resource-pack build step applies flame palettes using Minecraft's built-in fire, soul-fire, magma and themed block textures. Install the generated `MythicPets-ResourcePack.zip` for the updated visuals.
