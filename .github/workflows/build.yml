@@ -28,8 +28,6 @@ jobs:
           gradle-version: '8.14.3'
       - name: Build plugin
         run: gradle clean build
-      - name: Apply flame-themed pet textures
-        run: python3 scripts/apply_flame_textures.py
       - name: Package resource pack
         run: |
           mkdir -p build/libs
