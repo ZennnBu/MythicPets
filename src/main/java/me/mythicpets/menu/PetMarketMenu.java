@@ -137,7 +137,7 @@ public final class PetMarketMenu implements InventoryHolder {
         long cost = buyPrice(plugin, type);
         PetMarketMenu menu = new PetMarketMenu(plugin, Mode.CONFIRM_BUY, type, null, cost, 27, "CONFIRM PURCHASE");
         menu.inventory.setItem(11, item(plugin, Material.LIME_CONCRETE, ChatColor.GREEN + "CONFIRM",
-                List.of(ChatColor.WHITE + "Buy " + type.displayName(), ChatColor.YELLOW + cost + " Mythic Coins"), "confirm_buy", null));
+                List.of(ChatColor.WHITE + "Buy " + type.displayName(), ChatColor.YELLOW + String.valueOf(cost) + " Mythic Coins"), "confirm_buy", null));
         menu.inventory.setItem(15, item(plugin, Material.RED_CONCRETE, ChatColor.RED + "CANCEL", List.of(), "back_buy", null));
         player.openInventory(menu.inventory);
     }
