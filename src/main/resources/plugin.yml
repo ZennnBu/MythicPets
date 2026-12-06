@@ -7,9 +7,9 @@ description: Advanced collectible pet progression and visual companion system.
 softdepend: [PlaceholderAPI]
 commands:
   pets:
-    description: Open the MythicPets menu or manage your pets.
+    description: MythicPets player and admin commands.
     usage: /pets
-    permission: mythicpets.use
+    aliases: [mythicpets]
   mpets:
     description: MythicPets administration.
     usage: /mpets

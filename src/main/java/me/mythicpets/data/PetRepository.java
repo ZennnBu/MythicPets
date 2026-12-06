@@ -90,6 +90,30 @@ public final class PetRepository {
                 : CompletableFuture.completedFuture(Boolean.FALSE));
     }
 
+    public CompletableFuture<Integer> resetAllToBasic(Collection<UUID> owners) {
+        Set<UUID> uniqueOwners = new HashSet<>(owners);
+        return CompletableFuture.supplyAsync(() -> {
+            boolean oldAutoCommit = true;
+            try {
+                oldAutoCommit = connection.getAutoCommit();
+                connection.setAutoCommit(false);
+                try (Statement statement = connection.createStatement()) {
+                    statement.executeUpdate("DELETE FROM pets");
+                    statement.executeUpdate("DELETE FROM pvp_kill_progress");
+                }
+                for (UUID owner : uniqueOwners) {
+                    insertPet(new PetData(UUID.randomUUID(), owner, PetType.BASIC, PetType.BASIC.displayName(), 1, 0));
+                }
+                connection.commit();
+                connection.setAutoCommit(oldAutoCommit);
+                return uniqueOwners.size();
+            } catch (SQLException ex) {
+                try { connection.rollback(); connection.setAutoCommit(oldAutoCommit); } catch (SQLException ignored) {}
+                throw new CompletionException(ex);
+            }
+        }, executor);
+    }
+
     public CompletableFuture<Void> addXpToBestPet(UUID owner, long amount) {
         if (amount <= 0) return CompletableFuture.completedFuture(null);
         return load(owner).thenCompose(pets -> {
@@ -132,10 +156,9 @@ public final class PetRepository {
                     connection.setAutoCommit(oldAutoCommit);
                     return new PvpKillResult(kills, false, 0, false);
                 }
-
                 long transferredXp = 0;
-                String victimPetSql = "SELECT id,pet_type,pet_name,level,xp FROM pets WHERE owner_uuid=? ORDER BY level DESC,xp DESC";
-                try (PreparedStatement ps = connection.prepareStatement(victimPetSql)) {
+                try (PreparedStatement ps = connection.prepareStatement(
+                        "SELECT id,pet_type,pet_name,level,xp FROM pets WHERE owner_uuid=? ORDER BY level DESC,xp DESC")) {
                     ps.setString(1, victim.toString());
                     try (ResultSet rs = ps.executeQuery()) {
                         if (rs.next()) {
@@ -188,9 +211,7 @@ public final class PetRepository {
         } else {
             best.addXp(amount);
             try (PreparedStatement update = connection.prepareStatement("UPDATE pets SET level=?,xp=? WHERE id=?")) {
-                update.setInt(1, best.level());
-                update.setLong(2, best.xp());
-                update.setString(3, best.id().toString());
+                update.setInt(1, best.level()); update.setLong(2, best.xp()); update.setString(3, best.id().toString());
                 update.executeUpdate();
             }
         }
