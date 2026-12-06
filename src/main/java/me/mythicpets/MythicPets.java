@@ -12,6 +12,7 @@ import me.mythicpets.listener.XpItemListener;
 import me.mythicpets.menu.PetMenuListener;
 import me.mythicpets.menu.PetMarketListener;
 import me.mythicpets.pet.PetManager;
+import me.mythicpets.pet.PetSocialManager;
 import me.mythicpets.quest.DailyQuestManager;
 import org.bukkit.Bukkit;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -19,6 +20,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 public final class MythicPets extends JavaPlugin {
     private PetRepository repository;
     private PetManager petManager;
+    private PetSocialManager social;
     private DailyQuestManager quests;
     private MythicPetsAPI api;
 
@@ -28,6 +30,7 @@ public final class MythicPets extends JavaPlugin {
         repository.open();
         petManager = new PetManager(this, repository);
         quests = new DailyQuestManager(this, petManager);
+        social = new PetSocialManager(this, repository, petManager);
         api = new MythicPetsAPI(this);
 
         PetsCommand petsCommand = new PetsCommand(this, petManager, repository, quests);
@@ -62,6 +65,7 @@ public final class MythicPets extends JavaPlugin {
     }
 
     public PetManager pets() { return petManager; }
+    public PetSocialManager social() { return social; }
     public DailyQuestManager quests() { return quests; }
     public PetRepository getRepository() { return repository; }
     public MythicPetsAPI api() { return api; }
