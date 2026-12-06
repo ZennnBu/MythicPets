@@ -48,7 +48,7 @@ public final class PetData {
     }
 
     public double scale() {
-        return 0.45 + (level - 1) / 99.0 * 1.90;
+        return 0.45 + (level - 1) / 99.0 * 7.55;
     }
 
     public int evolutionStage() {

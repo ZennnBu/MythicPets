@@ -27,7 +27,7 @@ public final class PetsCommand implements CommandExecutor, TabCompleter {
         if (!(sender instanceof Player player)) { sender.sendMessage("Players only."); return true; }
         if (!player.hasPermission("mythicpets.use")) { player.sendMessage(ChatColor.RED + "No permission."); return true; }
         if (args.length == 0 || args[0].equalsIgnoreCase("storage")) {
-            manager.load(player, pets -> PetMenu.open(player, pets)); return true;
+            manager.load(player, pets -> PetMenu.open(plugin, player, pets)); return true;
         }
         switch (args[0].toLowerCase()) {
             case "summon" -> {

@@ -22,6 +22,7 @@ public final class PetManager {
     private final PetRepository repository;
     private final Map<UUID, PetData> active = new ConcurrentHashMap<>();
     private final Map<UUID, UUID> displays = new ConcurrentHashMap<>();
+    private final Map<UUID, UUID> interactionEntities = new ConcurrentHashMap<>();
     private final Map<UUID, Location> lastTravel = new ConcurrentHashMap<>();
     private int taskId = -1;
     private long tickCounter = 0;
@@ -95,6 +96,13 @@ public final class PetManager {
                     org.bukkit.persistence.PersistentDataType.STRING, pet.id().toString());
         });
         displays.put(owner.getUniqueId(), display.getUniqueId());
+        Interaction hitbox = owner.getWorld().spawn(at, Interaction.class, entity -> {
+            entity.setInteractionWidth(Math.max(1.0f, (float) pet.scale()));
+            entity.setInteractionHeight(Math.max(1.5f, (float) (pet.scale() * 1.6)));
+            entity.setResponsive(true); entity.setPersistent(false);
+            entity.getPersistentDataContainer().set(new NamespacedKey(plugin, "pet_id"), org.bukkit.persistence.PersistentDataType.STRING, pet.id().toString());
+        });
+        interactionEntities.put(owner.getUniqueId(), hitbox.getUniqueId());
     }
 
     private Transformation transformation(double scale) {
@@ -105,12 +113,12 @@ public final class PetManager {
 
     public void despawn(UUID owner) {
         UUID entityId = displays.remove(owner);
+        UUID hitboxId = interactionEntities.remove(owner);
         active.remove(owner);
         lastTravel.remove(owner);
-        if (entityId == null) return;
         for (World world : Bukkit.getWorlds()) {
-            var entity = world.getEntity(entityId);
-            if (entity != null) { entity.remove(); break; }
+            if (entityId != null) { var entity = world.getEntity(entityId); if (entity != null) entity.remove(); }
+            if (hitboxId != null) { var entity = world.getEntity(hitboxId); if (entity != null) entity.remove(); }
         }
     }
 
@@ -156,10 +164,13 @@ public final class PetManager {
             if (!display.getWorld().equals(owner.getWorld())) {
                 display.remove(); spawnDisplay(owner, entry.getValue()); continue;
             }
-            if (display.getLocation().distanceSquared(owner.getLocation()) > teleportDistance * teleportDistance) {
-                display.teleport(target);
-            } else {
-                display.teleport(target);
+            display.teleport(target);
+            UUID hitboxId = interactionEntities.get(owner.getUniqueId());
+            var hitboxEntity = hitboxId == null ? null : owner.getWorld().getEntity(hitboxId);
+            if (hitboxEntity instanceof Interaction hitbox) {
+                hitbox.teleport(target);
+                hitbox.setInteractionWidth(Math.max(1.0f, (float) entry.getValue().scale()));
+                hitbox.setInteractionHeight(Math.max(1.5f, (float) (entry.getValue().scale() * 1.6)));
             }
             Location previous = lastTravel.get(owner.getUniqueId());
             if (previous != null && previous.getWorld().equals(owner.getWorld())) {
@@ -171,7 +182,32 @@ public final class PetManager {
                 }
             }
             applyAbility(owner, entry.getValue());
+            renderGalaxy(owner, display, entry.getValue());
         }
+    }
+
+    private void renderGalaxy(Player owner, ItemDisplay display, PetData pet) {
+        if (!plugin.getConfig().getBoolean("settings.galaxy-particles", true)) return;
+        Location center = display.getLocation().add(0, Math.max(0.35, pet.scale() * 0.45), 0);
+        double phase = tickCounter * 0.045;
+        Color color = switch (pet.type()) {
+            case FIRE_DRAGON -> Color.fromRGB(255, 92, 20);
+            case FROST_WOLF -> Color.fromRGB(80, 220, 255);
+            case PHOENIX -> Color.fromRGB(255, 170, 35);
+            case STONE_GOLEM -> Color.fromRGB(155, 145, 125);
+            case SHADOW_PANTHER -> Color.fromRGB(125, 35, 190);
+            case THUNDER_DRAGON -> Color.fromRGB(70, 145, 255);
+            case CELESTIAL -> Color.fromRGB(255, 245, 150);
+            case VOID_BEAST -> Color.fromRGB(150, 45, 255);
+        };
+        double radius = Math.min(3.2, 0.65 + pet.scale() * 0.34);
+        for (int i = 0; i < 3; i++) {
+            double angle = phase + i * (Math.PI * 2 / 3);
+            Location point = center.clone().add(Math.cos(angle) * radius, Math.sin(phase * 1.4 + i * 2.1) * Math.min(1.3, pet.scale() * 0.18), Math.sin(angle) * radius);
+            owner.getWorld().spawnParticle(Particle.DUST, point, 1, 0, 0, 0, 0, new Particle.DustOptions(color, 1.25f));
+            if (i == 0) owner.getWorld().spawnParticle(Particle.END_ROD, point, 1, 0.03, 0.03, 0.03, 0);
+        }
+        if (tickCounter % 20 == 0) owner.getWorld().spawnParticle(Particle.PORTAL, center, 3, radius * 0.35, Math.max(0.2, pet.scale() * 0.12), radius * 0.35, 0.02);
     }
 
     private void applyAbility(Player player, PetData pet) {

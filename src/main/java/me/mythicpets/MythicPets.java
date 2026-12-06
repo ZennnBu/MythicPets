@@ -36,6 +36,7 @@ public final class MythicPets extends JavaPlugin {
 
         Bukkit.getPluginManager().registerEvents(new PetListener(this, petManager, repository), this);
         Bukkit.getPluginManager().registerEvents(new PetMenuListener(this, petManager, repository), this);
+        Bukkit.getPluginManager().registerEvents(new me.mythicpets.menu.PetInteractionListener(this, petManager), this);
         Bukkit.getPluginManager().registerEvents(new DailyQuestListener(quests), this);
         Bukkit.getPluginManager().registerEvents(new XpItemListener(this, petManager), this);
         Bukkit.getPluginManager().registerEvents(new ResourcePackListener(this), this);

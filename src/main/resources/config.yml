@@ -1,5 +1,8 @@
 settings:
   max-active-pets: 1
+  galaxy-particles: true
+  giant-max-scale: 8.0
+  shift-right-click-menu: true
   autosave-seconds: 60
   follow-distance: 2.5
   teleport-distance: 18.0
