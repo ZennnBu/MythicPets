@@ -84,9 +84,10 @@ public final class PetRepository {
         return save(pet).thenApply(v->pet);
     }
 
-    public CompletableFuture<Void> ensureBasicPet(UUID owner) {
-        return load(owner).thenCompose(existing -> existing.isEmpty() ? create(owner, PetType.BASIC).thenApply(p -> null)
-                : CompletableFuture.completedFuture(null));
+    public CompletableFuture<Boolean> ensureBasicPet(UUID owner) {
+        return load(owner).thenCompose(existing -> existing.isEmpty()
+                ? create(owner, PetType.BASIC).thenApply(p -> Boolean.TRUE)
+                : CompletableFuture.completedFuture(Boolean.FALSE));
     }
 
     public CompletableFuture<Void> addXpToBestPet(UUID owner, long amount) {
