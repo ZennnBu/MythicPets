@@ -256,6 +256,22 @@ public final class PetRepository {
         }, executor);
     }
 
+    public CompletableFuture<Boolean> setCoins(UUID owner, long amount) {
+        if (amount < 0) return CompletableFuture.completedFuture(false);
+        return CompletableFuture.supplyAsync(() -> {
+            boolean oldAutoCommit = true;
+            try {
+                oldAutoCommit = connection.getAutoCommit(); connection.setAutoCommit(false);
+                upsertCoinsInside(owner, amount);
+                logTransaction(owner, "ADMIN_SET", amount, "Administrative balance set");
+                connection.commit(); connection.setAutoCommit(oldAutoCommit); return true;
+            } catch (SQLException ex) {
+                try { connection.rollback(); connection.setAutoCommit(oldAutoCommit); } catch (SQLException ignored) {}
+                throw new CompletionException(ex);
+            }
+        }, executor);
+    }
+
     public CompletableFuture<Boolean> adjustCoins(UUID owner, long delta, String action, String details) {
         if (delta == 0 || details == null || details.length() > 255) return CompletableFuture.completedFuture(false);
         return CompletableFuture.supplyAsync(() -> {
