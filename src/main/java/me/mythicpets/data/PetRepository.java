@@ -45,6 +45,18 @@ public final class PetRepository {
                     ? "CREATE TABLE IF NOT EXISTS pvp_kill_progress (killer_uuid VARCHAR(36) NOT NULL, victim_uuid VARCHAR(36) NOT NULL, kills INT NOT NULL, last_kill BIGINT NOT NULL, PRIMARY KEY(killer_uuid,victim_uuid))"
                     : "CREATE TABLE IF NOT EXISTS pvp_kill_progress (killer_uuid TEXT NOT NULL, victim_uuid TEXT NOT NULL, kills INTEGER NOT NULL, last_kill INTEGER NOT NULL, PRIMARY KEY(killer_uuid,victim_uuid))";
                 st.executeUpdate(pvpSchema);
+                st.executeUpdate(mysql
+                    ? "CREATE TABLE IF NOT EXISTS mythic_coins (owner_uuid VARCHAR(36) PRIMARY KEY, balance BIGINT NOT NULL)"
+                    : "CREATE TABLE IF NOT EXISTS mythic_coins (owner_uuid TEXT PRIMARY KEY, balance INTEGER NOT NULL)");
+                st.executeUpdate(mysql
+                    ? "CREATE TABLE IF NOT EXISTS mythic_transactions (id BIGINT AUTO_INCREMENT PRIMARY KEY, owner_uuid VARCHAR(36) NOT NULL, action VARCHAR(24) NOT NULL, amount BIGINT NOT NULL, details VARCHAR(255) NOT NULL, created_at BIGINT NOT NULL, INDEX idx_mythic_tx_owner(owner_uuid))"
+                    : "CREATE TABLE IF NOT EXISTS mythic_transactions (id INTEGER PRIMARY KEY AUTOINCREMENT, owner_uuid TEXT NOT NULL, action TEXT NOT NULL, amount INTEGER NOT NULL, details TEXT NOT NULL, created_at INTEGER NOT NULL)");
+                st.executeUpdate(mysql
+                    ? "CREATE TABLE IF NOT EXISTS pet_cosmetics (pet_id VARCHAR(36) PRIMARY KEY, owner_uuid VARCHAR(36) NOT NULL, name_color VARCHAR(16) NOT NULL)"
+                    : "CREATE TABLE IF NOT EXISTS pet_cosmetics (pet_id TEXT PRIMARY KEY, owner_uuid TEXT NOT NULL, name_color TEXT NOT NULL)");
+                st.executeUpdate(mysql
+                    ? "CREATE TABLE IF NOT EXISTS pet_teams (owner_uuid VARCHAR(36) NOT NULL, team_slot INT NOT NULL, pet_id VARCHAR(36) NOT NULL, PRIMARY KEY(owner_uuid,team_slot), UNIQUE KEY uq_pet_team_pet(pet_id))"
+                    : "CREATE TABLE IF NOT EXISTS pet_teams (owner_uuid TEXT NOT NULL, team_slot INTEGER NOT NULL, pet_id TEXT NOT NULL UNIQUE, PRIMARY KEY(owner_uuid,team_slot))");
             }
         } catch(SQLException ex) {
             plugin.getLogger().log(Level.SEVERE,"Could not open MythicPets database",ex);
@@ -233,6 +245,260 @@ public final class PetRepository {
                 ps.setString(1,petId.toString());ps.setString(2,owner.toString());ps.executeUpdate();
             } catch(SQLException ex){throw new CompletionException(ex);}
         },executor);
+    }
+
+    public CompletableFuture<Long> getCoins(UUID owner) {
+        return CompletableFuture.supplyAsync(() -> {
+            try (PreparedStatement ps = connection.prepareStatement("SELECT balance FROM mythic_coins WHERE owner_uuid=?")) {
+                ps.setString(1, owner.toString());
+                try (ResultSet rs = ps.executeQuery()) { return rs.next() ? rs.getLong(1) : 0L; }
+            } catch (SQLException ex) { throw new CompletionException(ex); }
+        }, executor);
+    }
+
+    public CompletableFuture<Boolean> adjustCoins(UUID owner, long delta, String action, String details) {
+        if (delta == 0 || details == null || details.length() > 255) return CompletableFuture.completedFuture(false);
+        return CompletableFuture.supplyAsync(() -> {
+            boolean oldAutoCommit = true;
+            try {
+                oldAutoCommit = connection.getAutoCommit();
+                connection.setAutoCommit(false);
+                long balance = 0;
+                try (PreparedStatement ps = connection.prepareStatement("SELECT balance FROM mythic_coins WHERE owner_uuid=?")) {
+                    ps.setString(1, owner.toString());
+                    try (ResultSet rs = ps.executeQuery()) { if (rs.next()) balance = rs.getLong(1); }
+                }
+                if ((delta < 0 && balance < -delta) || (delta > 0 && Long.MAX_VALUE - balance < delta)) {
+                    connection.rollback(); connection.setAutoCommit(oldAutoCommit); return false;
+                }
+                long updated = balance + delta;
+                String upsert = mysql
+                    ? "INSERT INTO mythic_coins(owner_uuid,balance) VALUES(?,?) ON DUPLICATE KEY UPDATE balance=VALUES(balance)"
+                    : "INSERT INTO mythic_coins(owner_uuid,balance) VALUES(?,?) ON CONFLICT(owner_uuid) DO UPDATE SET balance=excluded.balance";
+                try (PreparedStatement ps = connection.prepareStatement(upsert)) {
+                    ps.setString(1, owner.toString()); ps.setLong(2, updated); ps.executeUpdate();
+                }
+                logTransaction(owner, action, Math.abs(delta), details);
+                connection.commit(); connection.setAutoCommit(oldAutoCommit); return true;
+            } catch (SQLException ex) {
+                try { connection.rollback(); connection.setAutoCommit(oldAutoCommit); } catch (SQLException ignored) {}
+                throw new CompletionException(ex);
+            }
+        }, executor);
+    }
+
+    public CompletableFuture<Boolean> sellPet(UUID owner, UUID petId, long price) {
+        if (price <= 0) return CompletableFuture.completedFuture(false);
+        return CompletableFuture.supplyAsync(() -> {
+            boolean oldAutoCommit = true;
+            try {
+                oldAutoCommit = connection.getAutoCommit(); connection.setAutoCommit(false);
+                String petName = null;
+                try (PreparedStatement ps = connection.prepareStatement("SELECT pet_name FROM pets WHERE id=? AND owner_uuid=?")) {
+                    ps.setString(1, petId.toString()); ps.setString(2, owner.toString());
+                    try (ResultSet rs = ps.executeQuery()) { if (rs.next()) petName = rs.getString(1); }
+                }
+                if (petName == null) { connection.rollback(); connection.setAutoCommit(oldAutoCommit); return false; }
+                long balance = coinBalanceInside(owner);
+                if (Long.MAX_VALUE - balance < price) { connection.rollback(); connection.setAutoCommit(oldAutoCommit); return false; }
+                try (PreparedStatement ps = connection.prepareStatement("DELETE FROM pets WHERE id=? AND owner_uuid=?")) {
+                    ps.setString(1, petId.toString()); ps.setString(2, owner.toString());
+                    if (ps.executeUpdate() != 1) { connection.rollback(); connection.setAutoCommit(oldAutoCommit); return false; }
+                }
+                upsertCoinsInside(owner, balance + price);
+                try (PreparedStatement ps = connection.prepareStatement("DELETE FROM pet_cosmetics WHERE pet_id=?")) {
+                    ps.setString(1, petId.toString()); ps.executeUpdate();
+                }
+                try (PreparedStatement ps = connection.prepareStatement("DELETE FROM pet_teams WHERE pet_id=?")) {
+                    ps.setString(1, petId.toString()); ps.executeUpdate();
+                }
+                logTransaction(owner, "SELL", price, petName);
+                connection.commit(); connection.setAutoCommit(oldAutoCommit); return true;
+            } catch (SQLException ex) {
+                try { connection.rollback(); connection.setAutoCommit(oldAutoCommit); } catch (SQLException ignored) {}
+                throw new CompletionException(ex);
+            }
+        }, executor);
+    }
+
+    public CompletableFuture<Boolean> buyPet(UUID owner, PetType type, long price) {
+        if (price <= 0) return CompletableFuture.completedFuture(false);
+        return CompletableFuture.supplyAsync(() -> {
+            boolean oldAutoCommit = true;
+            try {
+                oldAutoCommit = connection.getAutoCommit(); connection.setAutoCommit(false);
+                try (PreparedStatement ps = connection.prepareStatement("SELECT 1 FROM pets WHERE owner_uuid=? AND pet_type=?")) {
+                    ps.setString(1, owner.toString()); ps.setString(2, type.name());
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) { connection.rollback(); connection.setAutoCommit(oldAutoCommit); return false; }
+                    }
+                }
+                long balance = coinBalanceInside(owner);
+                if (balance < price) { connection.rollback(); connection.setAutoCommit(oldAutoCommit); return false; }
+                upsertCoinsInside(owner, balance - price);
+                PetData pet = new PetData(UUID.randomUUID(), owner, type, type.displayName(), 1, 0);
+                insertPet(pet);
+                logTransaction(owner, "BUY", price, type.name());
+                connection.commit(); connection.setAutoCommit(oldAutoCommit); return true;
+            } catch (SQLException ex) {
+                try { connection.rollback(); connection.setAutoCommit(oldAutoCommit); } catch (SQLException ignored) {}
+                throw new CompletionException(ex);
+            }
+        }, executor);
+    }
+
+    public CompletableFuture<Boolean> transferPet(UUID petId, UUID from, UUID to) {
+        if (from.equals(to)) return CompletableFuture.completedFuture(false);
+        return CompletableFuture.supplyAsync(() -> {
+            boolean oldAutoCommit = true;
+            try {
+                oldAutoCommit = connection.getAutoCommit(); connection.setAutoCommit(false);
+                try (PreparedStatement ps = connection.prepareStatement("UPDATE pets SET owner_uuid=? WHERE id=? AND owner_uuid=?")) {
+                    ps.setString(1, to.toString()); ps.setString(2, petId.toString()); ps.setString(3, from.toString());
+                    if (ps.executeUpdate() != 1) { connection.rollback(); connection.setAutoCommit(oldAutoCommit); return false; }
+                }
+                try (PreparedStatement ps = connection.prepareStatement("DELETE FROM pet_cosmetics WHERE pet_id=?")) {
+                    ps.setString(1, petId.toString()); ps.executeUpdate();
+                }
+                try (PreparedStatement ps = connection.prepareStatement("DELETE FROM pet_teams WHERE pet_id=?")) {
+                    ps.setString(1, petId.toString()); ps.executeUpdate();
+                }
+                logTransaction(from, "TRANSFER_OUT", 0, petId.toString());
+                logTransaction(to, "TRANSFER_IN", 0, petId.toString());
+                connection.commit(); connection.setAutoCommit(oldAutoCommit); return true;
+            } catch (SQLException ex) {
+                try { connection.rollback(); connection.setAutoCommit(oldAutoCommit); } catch (SQLException ignored) {}
+                throw new CompletionException(ex);
+            }
+        }, executor);
+    }
+
+    public CompletableFuture<Boolean> fusePets(UUID owner, UUID firstId, UUID secondId, PetType resultType) {
+        if (firstId.equals(secondId)) return CompletableFuture.completedFuture(false);
+        return CompletableFuture.supplyAsync(() -> {
+            boolean oldAutoCommit = true;
+            try {
+                oldAutoCommit = connection.getAutoCommit(); connection.setAutoCommit(false);
+                List<PetData> selected = new ArrayList<>();
+                try (PreparedStatement ps = connection.prepareStatement("SELECT id,pet_type,pet_name,level,xp FROM pets WHERE owner_uuid=? AND (id=? OR id=?)")) {
+                    ps.setString(1, owner.toString()); ps.setString(2, firstId.toString()); ps.setString(3, secondId.toString());
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) selected.add(new PetData(UUID.fromString(rs.getString(1)), owner,
+                                PetType.valueOf(rs.getString(2)), rs.getString(3), rs.getInt(4), rs.getLong(5)));
+                    }
+                }
+                if (selected.size() != 2 || selected.get(0).type() != selected.get(1).type()) {
+                    connection.rollback(); connection.setAutoCommit(oldAutoCommit); return false;
+                }
+                int level = Math.max(1, Math.min(100, (selected.get(0).level() + selected.get(1).level()) / 2));
+                long xp = Math.min(selected.get(0).xp(), selected.get(1).xp());
+                try (PreparedStatement ps = connection.prepareStatement("DELETE FROM pets WHERE owner_uuid=? AND (id=? OR id=?)")) {
+                    ps.setString(1, owner.toString()); ps.setString(2, firstId.toString()); ps.setString(3, secondId.toString());
+                    if (ps.executeUpdate() != 2) { connection.rollback(); connection.setAutoCommit(oldAutoCommit); return false; }
+                }
+                try (PreparedStatement ps = connection.prepareStatement("DELETE FROM pet_cosmetics WHERE pet_id=? OR pet_id=?")) {
+                    ps.setString(1, firstId.toString()); ps.setString(2, secondId.toString()); ps.executeUpdate();
+                }
+                try (PreparedStatement ps = connection.prepareStatement("DELETE FROM pet_teams WHERE pet_id=? OR pet_id=?")) {
+                    ps.setString(1, firstId.toString()); ps.setString(2, secondId.toString()); ps.executeUpdate();
+                }
+                PetData fused = new PetData(UUID.randomUUID(), owner, resultType, resultType.displayName(), level, xp);
+                insertPet(fused);
+                logTransaction(owner, "FUSION", 0, selected.get(0).type().name() + " + " + selected.get(1).type().name() + " -> " + resultType.name());
+                connection.commit(); connection.setAutoCommit(oldAutoCommit); return true;
+            } catch (SQLException ex) {
+                try { connection.rollback(); connection.setAutoCommit(oldAutoCommit); } catch (SQLException ignored) {}
+                throw new CompletionException(ex);
+            }
+        }, executor);
+    }
+
+    public CompletableFuture<Boolean> setPetColor(UUID owner, UUID petId, String color) {
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                try (PreparedStatement check = connection.prepareStatement("SELECT 1 FROM pets WHERE id=? AND owner_uuid=?")) {
+                    check.setString(1, petId.toString()); check.setString(2, owner.toString());
+                    try (ResultSet rs = check.executeQuery()) { if (!rs.next()) return false; }
+                }
+                String sql = mysql
+                    ? "INSERT INTO pet_cosmetics(pet_id,owner_uuid,name_color) VALUES(?,?,?) ON DUPLICATE KEY UPDATE name_color=VALUES(name_color)"
+                    : "INSERT INTO pet_cosmetics(pet_id,owner_uuid,name_color) VALUES(?,?,?) ON CONFLICT(pet_id) DO UPDATE SET owner_uuid=excluded.owner_uuid,name_color=excluded.name_color";
+                try (PreparedStatement ps = connection.prepareStatement(sql)) {
+                    ps.setString(1, petId.toString()); ps.setString(2, owner.toString()); ps.setString(3, color); ps.executeUpdate();
+                }
+                return true;
+            } catch (SQLException ex) { throw new CompletionException(ex); }
+        }, executor);
+    }
+
+    public CompletableFuture<String> getPetColor(UUID owner, UUID petId) {
+        return CompletableFuture.supplyAsync(() -> {
+            try (PreparedStatement ps = connection.prepareStatement("SELECT name_color FROM pet_cosmetics WHERE pet_id=? AND owner_uuid=?")) {
+                ps.setString(1, petId.toString()); ps.setString(2, owner.toString());
+                try (ResultSet rs = ps.executeQuery()) { return rs.next() ? rs.getString(1) : "GOLD"; }
+            } catch (SQLException ex) { throw new CompletionException(ex); }
+        }, executor);
+    }
+
+    public CompletableFuture<Boolean> setTeamSlot(UUID owner, int slot, UUID petId) {
+        if (slot < 1 || slot > 3) return CompletableFuture.completedFuture(false);
+        return CompletableFuture.supplyAsync(() -> {
+            boolean oldAutoCommit = true;
+            try {
+                oldAutoCommit = connection.getAutoCommit(); connection.setAutoCommit(false);
+                try (PreparedStatement check = connection.prepareStatement("SELECT 1 FROM pets WHERE id=? AND owner_uuid=?")) {
+                    check.setString(1, petId.toString()); check.setString(2, owner.toString());
+                    try (ResultSet rs = check.executeQuery()) { if (!rs.next()) { connection.rollback(); connection.setAutoCommit(oldAutoCommit); return false; } }
+                }
+                try (PreparedStatement clear = connection.prepareStatement("DELETE FROM pet_teams WHERE owner_uuid=? AND (team_slot=? OR pet_id=?)")) {
+                    clear.setString(1, owner.toString()); clear.setInt(2, slot); clear.setString(3, petId.toString()); clear.executeUpdate();
+                }
+                try (PreparedStatement insert = connection.prepareStatement("INSERT INTO pet_teams(owner_uuid,team_slot,pet_id) VALUES(?,?,?)")) {
+                    insert.setString(1, owner.toString()); insert.setInt(2, slot); insert.setString(3, petId.toString()); insert.executeUpdate();
+                }
+                connection.commit(); connection.setAutoCommit(oldAutoCommit); return true;
+            } catch (SQLException ex) {
+                try { connection.rollback(); connection.setAutoCommit(oldAutoCommit); } catch (SQLException ignored) {}
+                throw new CompletionException(ex);
+            }
+        }, executor);
+    }
+
+    public CompletableFuture<List<String>> transactionHistory(UUID owner, int limit) {
+        return CompletableFuture.supplyAsync(() -> {
+            List<String> rows = new ArrayList<>();
+            try (PreparedStatement ps = connection.prepareStatement("SELECT action,amount,details,created_at FROM mythic_transactions WHERE owner_uuid=? ORDER BY id DESC LIMIT ?")) {
+                ps.setString(1, owner.toString()); ps.setInt(2, Math.max(1, Math.min(20, limit)));
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) rows.add(rs.getString(1) + " | " + rs.getLong(2) + " | " + rs.getString(3) + " | " + rs.getLong(4));
+                }
+            } catch (SQLException ex) { throw new CompletionException(ex); }
+            return rows;
+        }, executor);
+    }
+
+    private long coinBalanceInside(UUID owner) throws SQLException {
+        try (PreparedStatement ps = connection.prepareStatement("SELECT balance FROM mythic_coins WHERE owner_uuid=?")) {
+            ps.setString(1, owner.toString());
+            try (ResultSet rs = ps.executeQuery()) { return rs.next() ? rs.getLong(1) : 0L; }
+        }
+    }
+
+    private void upsertCoinsInside(UUID owner, long balance) throws SQLException {
+        String sql = mysql
+            ? "INSERT INTO mythic_coins(owner_uuid,balance) VALUES(?,?) ON DUPLICATE KEY UPDATE balance=VALUES(balance)"
+            : "INSERT INTO mythic_coins(owner_uuid,balance) VALUES(?,?) ON CONFLICT(owner_uuid) DO UPDATE SET balance=excluded.balance";
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setString(1, owner.toString()); ps.setLong(2, balance); ps.executeUpdate();
+        }
+    }
+
+    private void logTransaction(UUID owner, String action, long amount, String details) throws SQLException {
+        try (PreparedStatement ps = connection.prepareStatement("INSERT INTO mythic_transactions(owner_uuid,action,amount,details,created_at) VALUES(?,?,?,?,?)")) {
+            ps.setString(1, owner.toString()); ps.setString(2, action); ps.setLong(3, amount);
+            ps.setString(4, details == null ? "" : details.substring(0, Math.min(255, details.length())));
+            ps.setLong(5, System.currentTimeMillis()); ps.executeUpdate();
+        }
     }
 
     public void close() {
