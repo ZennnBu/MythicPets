@@ -48,7 +48,13 @@ public final class PetData {
     }
 
     public double scale() {
-        return 0.45 + (level - 1) / 99.0 * 7.55;
+        return scale(8.0);
+    }
+
+    public double scale(double configuredMaximum) {
+        double maximum = Math.max(0.5, Math.min(12.0, configuredMaximum));
+        double minimum = Math.min(0.75, maximum);
+        return minimum + (level - 1) / 99.0 * (maximum - minimum);
     }
 
     public int evolutionStage() {

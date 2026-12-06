@@ -4,10 +4,12 @@ import me.mythicpets.MythicPets;
 import me.mythicpets.data.PetRepository;
 import org.bukkit.*;
 import org.bukkit.entity.Display;
+import org.bukkit.entity.Interaction;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.Transformation;
@@ -37,7 +39,15 @@ public final class PetManager {
 
     public void refreshSettings() {
         followDistance = Math.max(1, plugin.getConfig().getInt("settings.travel-xp-interval-blocks", 5));
-        teleportDistance = plugin.getConfig().getDouble("settings.teleport-distance", 18.0);
+        teleportDistance = Math.max(4.0, plugin.getConfig().getDouble("settings.teleport-distance", 18.0));
+    }
+
+    private double maxPetScale() {
+        return Math.max(0.5, Math.min(12.0, plugin.getConfig().getDouble("settings.giant-max-scale", 8.0)));
+    }
+
+    private double scale(PetData pet) {
+        return pet.scale(maxPetScale());
     }
 
     public void start() {
@@ -46,6 +56,7 @@ public final class PetManager {
 
     public void load(Player player, java.util.function.Consumer<List<PetData>> callback) {
         repository.load(player.getUniqueId()).whenComplete((pets, error) -> Bukkit.getScheduler().runTask(plugin, () -> {
+            if (!player.isOnline()) return;
             if (error != null) {
                 player.sendMessage(ChatColor.RED + "Could not load your pets. Check the server console.");
                 callback.accept(List.of());
@@ -78,10 +89,10 @@ public final class PetManager {
     }
 
     private void spawnDisplay(Player owner, PetData pet) {
-        Location at = owner.getLocation().add(owner.getLocation().getDirection().multiply(-1.6)).add(0, 0.15, 0);
+        Location at = owner.getLocation().clone().subtract(owner.getLocation().getDirection().multiply(1.6)).add(0, 0.15, 0);
         ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
-        meta.setItemModel(new NamespacedKey(plugin, pet.type().name().toLowerCase() + "_stage_" + pet.evolutionStage()));
+        meta.setItemModel(new NamespacedKey(plugin, pet.type().name().toLowerCase(Locale.ROOT) + "_stage_" + pet.evolutionStage()));
         meta.setDisplayName(ChatColor.GOLD + pet.name());
         item.setItemMeta(meta);
         ItemDisplay display = owner.getWorld().spawn(at, ItemDisplay.class, entity -> {
@@ -91,34 +102,43 @@ public final class PetManager {
             entity.setGravity(false);
             entity.setBillboard(Display.Billboard.CENTER);
             entity.setTeleportDuration(5);
-            entity.setTransformation(transformation(pet.scale()));
+            entity.setTransformation(transformation(scale(pet)));
             entity.getPersistentDataContainer().set(new NamespacedKey(plugin, "pet_id"),
-                    org.bukkit.persistence.PersistentDataType.STRING, pet.id().toString());
+                    PersistentDataType.STRING, pet.id().toString());
         });
         displays.put(owner.getUniqueId(), display.getUniqueId());
+
         Interaction hitbox = owner.getWorld().spawn(at, Interaction.class, entity -> {
-            entity.setInteractionWidth(Math.max(1.0f, (float) pet.scale()));
-            entity.setInteractionHeight(Math.max(1.5f, (float) (pet.scale() * 1.6)));
-            entity.setResponsive(true); entity.setPersistent(false);
-            entity.getPersistentDataContainer().set(new NamespacedKey(plugin, "pet_id"), org.bukkit.persistence.PersistentDataType.STRING, pet.id().toString());
+            entity.setInteractionWidth((float) Math.max(1.0, scale(pet)));
+            entity.setInteractionHeight((float) Math.max(1.5, scale(pet) * 1.6));
+            entity.setResponsive(true);
+            entity.setPersistent(false);
+            entity.getPersistentDataContainer().set(new NamespacedKey(plugin, "pet_id"),
+                    PersistentDataType.STRING, pet.id().toString());
         });
         interactionEntities.put(owner.getUniqueId(), hitbox.getUniqueId());
     }
 
     private Transformation transformation(double scale) {
-        float s = (float) scale;
+        float value = (float) scale;
         return new Transformation(new Vector3f(0, 0, 0), new AxisAngle4f(),
-                new Vector3f(s, s, s), new AxisAngle4f());
+                new Vector3f(value, value, value), new AxisAngle4f());
     }
 
     public void despawn(UUID owner) {
-        UUID entityId = displays.remove(owner);
+        UUID displayId = displays.remove(owner);
         UUID hitboxId = interactionEntities.remove(owner);
         active.remove(owner);
         lastTravel.remove(owner);
         for (World world : Bukkit.getWorlds()) {
-            if (entityId != null) { var entity = world.getEntity(entityId); if (entity != null) entity.remove(); }
-            if (hitboxId != null) { var entity = world.getEntity(hitboxId); if (entity != null) entity.remove(); }
+            if (displayId != null) {
+                var entity = world.getEntity(displayId);
+                if (entity != null) entity.remove();
+            }
+            if (hitboxId != null) {
+                var entity = world.getEntity(hitboxId);
+                if (entity != null) entity.remove();
+            }
         }
     }
 
@@ -134,10 +154,11 @@ public final class PetManager {
         if (id != null) {
             var entity = owner.getWorld().getEntity(id);
             if (entity instanceof ItemDisplay display) {
-                display.setTransformation(transformation(pet.scale()));
+                display.setTransformation(transformation(scale(pet)));
                 ItemStack current = display.getItemStack();
                 ItemMeta meta = current.getItemMeta();
-                meta.setItemModel(new NamespacedKey(plugin, pet.type().name().toLowerCase() + "_stage_" + pet.evolutionStage()));
+                meta.setItemModel(new NamespacedKey(plugin, pet.type().name().toLowerCase(Locale.ROOT) + "_stage_" + pet.evolutionStage()));
+                meta.setDisplayName(ChatColor.GOLD + pet.name());
                 current.setItemMeta(meta);
                 display.setItemStack(current);
             }
@@ -156,22 +177,43 @@ public final class PetManager {
         tickCounter += 5;
         for (var entry : new ArrayList<>(active.entrySet())) {
             Player owner = Bukkit.getPlayer(entry.getKey());
-            if (owner == null || !owner.isOnline()) { despawn(entry.getKey()); continue; }
-            UUID displayId = displays.get(entry.getKey());
-            var entity = owner.getWorld().getEntity(displayId);
-            if (!(entity instanceof ItemDisplay display)) { spawnDisplay(owner, entry.getValue()); continue; }
-            Location target = owner.getLocation().clone().subtract(owner.getLocation().getDirection().multiply(1.7)).add(0, 0.15, 0);
-            if (!display.getWorld().equals(owner.getWorld())) {
-                display.remove(); spawnDisplay(owner, entry.getValue()); continue;
+            if (owner == null || !owner.isOnline()) {
+                despawn(entry.getKey());
+                continue;
             }
-            display.teleport(target);
+            UUID displayId = displays.get(entry.getKey());
+            var entity = displayId == null ? null : owner.getWorld().getEntity(displayId);
+            if (!(entity instanceof ItemDisplay display)) {
+                removeTrackedHitbox(owner.getUniqueId());
+                spawnDisplay(owner, entry.getValue());
+                continue;
+            }
+
+            Location target = owner.getLocation().clone()
+                    .subtract(owner.getLocation().getDirection().multiply(1.7))
+                    .add(0, 0.15, 0);
+            if (!display.getWorld().equals(owner.getWorld())) {
+                despawn(owner.getUniqueId());
+                active.put(owner.getUniqueId(), entry.getValue());
+                spawnDisplay(owner, entry.getValue());
+                continue;
+            }
+
+            double distance = display.getLocation().distanceSquared(target);
+            if (distance > teleportDistance * teleportDistance) display.teleport(target);
+            else display.teleport(target);
+
             UUID hitboxId = interactionEntities.get(owner.getUniqueId());
             var hitboxEntity = hitboxId == null ? null : owner.getWorld().getEntity(hitboxId);
             if (hitboxEntity instanceof Interaction hitbox) {
                 hitbox.teleport(target);
-                hitbox.setInteractionWidth(Math.max(1.0f, (float) entry.getValue().scale()));
-                hitbox.setInteractionHeight(Math.max(1.5f, (float) (entry.getValue().scale() * 1.6)));
+                hitbox.setInteractionWidth((float) Math.max(1.0, scale(entry.getValue())));
+                hitbox.setInteractionHeight((float) Math.max(1.5, scale(entry.getValue()) * 1.6));
+            } else {
+                removeTrackedHitbox(owner.getUniqueId());
+                spawnHitbox(owner, entry.getValue(), target);
             }
+
             Location previous = lastTravel.get(owner.getUniqueId());
             if (previous != null && previous.getWorld().equals(owner.getWorld())) {
                 double moved = previous.distance(owner.getLocation());
@@ -186,9 +228,31 @@ public final class PetManager {
         }
     }
 
+    private void spawnHitbox(Player owner, PetData pet, Location at) {
+        Interaction hitbox = owner.getWorld().spawn(at, Interaction.class, entity -> {
+            entity.setInteractionWidth((float) Math.max(1.0, scale(pet)));
+            entity.setInteractionHeight((float) Math.max(1.5, scale(pet) * 1.6));
+            entity.setResponsive(true);
+            entity.setPersistent(false);
+            entity.getPersistentDataContainer().set(new NamespacedKey(plugin, "pet_id"),
+                    PersistentDataType.STRING, pet.id().toString());
+        });
+        interactionEntities.put(owner.getUniqueId(), hitbox.getUniqueId());
+    }
+
+    private void removeTrackedHitbox(UUID owner) {
+        UUID id = interactionEntities.remove(owner);
+        if (id == null) return;
+        for (World world : Bukkit.getWorlds()) {
+            var entity = world.getEntity(id);
+            if (entity != null) entity.remove();
+        }
+    }
+
     private void renderGalaxy(Player owner, ItemDisplay display, PetData pet) {
         if (!plugin.getConfig().getBoolean("settings.galaxy-particles", true)) return;
-        Location center = display.getLocation().add(0, Math.max(0.35, pet.scale() * 0.45), 0);
+        double petScale = scale(pet);
+        Location center = display.getLocation().add(0, Math.max(0.35, petScale * 0.45), 0);
         double phase = tickCounter * 0.045;
         Color color = switch (pet.type()) {
             case FIRE_DRAGON -> Color.fromRGB(255, 92, 20);
@@ -200,14 +264,21 @@ public final class PetManager {
             case CELESTIAL -> Color.fromRGB(255, 245, 150);
             case VOID_BEAST -> Color.fromRGB(150, 45, 255);
         };
-        double radius = Math.min(3.2, 0.65 + pet.scale() * 0.34);
+        double radius = Math.min(3.2, 0.65 + petScale * 0.34);
         for (int i = 0; i < 3; i++) {
             double angle = phase + i * (Math.PI * 2 / 3);
-            Location point = center.clone().add(Math.cos(angle) * radius, Math.sin(phase * 1.4 + i * 2.1) * Math.min(1.3, pet.scale() * 0.18), Math.sin(angle) * radius);
-            owner.getWorld().spawnParticle(Particle.DUST, point, 1, 0, 0, 0, 0, new Particle.DustOptions(color, 1.25f));
+            Location point = center.clone().add(
+                    Math.cos(angle) * radius,
+                    Math.sin(phase * 1.4 + i * 2.1) * Math.min(1.3, petScale * 0.18),
+                    Math.sin(angle) * radius);
+            owner.getWorld().spawnParticle(Particle.DUST, point, 1, 0, 0, 0, 0,
+                    new Particle.DustOptions(color, 1.25f));
             if (i == 0) owner.getWorld().spawnParticle(Particle.END_ROD, point, 1, 0.03, 0.03, 0.03, 0);
         }
-        if (tickCounter % 20 == 0) owner.getWorld().spawnParticle(Particle.PORTAL, center, 3, radius * 0.35, Math.max(0.2, pet.scale() * 0.12), radius * 0.35, 0.02);
+        if (tickCounter % 20 == 0) {
+            owner.getWorld().spawnParticle(Particle.PORTAL, center, 3, radius * 0.35,
+                    Math.max(0.2, petScale * 0.12), radius * 0.35, 0.02);
+        }
     }
 
     private void applyAbility(Player player, PetData pet) {

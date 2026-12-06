@@ -30,6 +30,6 @@ progression:
   base-xp: 120
   exponent: 2.12
   growth:
-    min-scale: 0.45
-    max-scale: 2.35
+    min-scale: 0.75
+    max-scale: 8.0
   evolution-levels: [25, 50, 75, 100]
