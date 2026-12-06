@@ -29,7 +29,15 @@ public final class PetListener implements Listener {
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
-        repository.ensureBasicPet(player.getUniqueId()).exceptionally(error -> {
+        repository.ensureBasicPet(player.getUniqueId()).thenAccept(created -> {
+            if (!created) return;
+            repository.load(player.getUniqueId()).whenComplete((owned, error) ->
+                    Bukkit.getScheduler().runTask(plugin, () -> {
+                        if (error != null || !player.isOnline() || owned == null) return;
+                        owned.stream().filter(p -> p.type() == me.mythicpets.pet.PetType.BASIC).findFirst()
+                                .ifPresent(pet -> pets.summon(player, pet));
+                    }));
+        }).exceptionally(error -> {
             plugin.getLogger().warning("Could not provision starter pet for " + player.getName() + ": " + error.getMessage());
             return null;
         });
