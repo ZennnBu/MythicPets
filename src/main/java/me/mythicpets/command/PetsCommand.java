@@ -44,7 +44,7 @@ public final class PetsCommand implements CommandExecutor, TabCompleter {
             case "info" -> {
                 PetData pet = manager.active(player.getUniqueId());
                 if (pet == null) player.sendMessage(ChatColor.RED + "No active pet.");
-                else player.sendMessage(ChatColor.GOLD + pet.name() + ChatColor.GRAY + " • " + pet.type().displayName() +
+                else player.sendMessage(ChatColor.GOLD + pet.name() + ChatColor.GRAY + " • " + pet.form().displayName() +
                         " • Level " + pet.level() + " • " + pet.xp() + " XP • Evolution " + pet.evolutionStage());
             }
             case "rename" -> {
@@ -58,7 +58,7 @@ public final class PetsCommand implements CommandExecutor, TabCompleter {
             case "abilities" -> {
                 PetData pet = manager.active(player.getUniqueId());
                 if (pet == null) player.sendMessage(ChatColor.RED + "Summon a pet first.");
-                else player.sendMessage(ChatColor.GOLD + pet.type().ability() + ChatColor.GRAY + ": " + pet.type().description());
+                else player.sendMessage(ChatColor.GOLD + pet.form().ability() + ChatColor.GRAY + ": " + pet.form().description());
             }
             case "quests" -> {
                 if (args.length > 1 && args[1].equalsIgnoreCase("claim")) quests.claim(player);
