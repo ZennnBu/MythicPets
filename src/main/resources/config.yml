@@ -1,7 +1,9 @@
 settings:
   max-active-pets: 1
   galaxy-particles: true
-  giant-max-scale: 8.0
+  giant-max-scale: 4.5
+  basic-pet-scale: 2.0
+  other-pet-min-scale: 2.25
   shift-right-click-menu: true
   autosave-seconds: 60
   follow-distance: 2.5
@@ -9,6 +11,8 @@ settings:
   travel-xp-per-block: 0.08
   travel-xp-interval-blocks: 5
   combat-xp: 8
+  pvp-kills-required: 5
+  pvp-kill-cooldown-seconds: 15
   daily-reset-hour-utc: 0
   allow-pet-pvp-damage: false
   safe-worlds: []
@@ -30,6 +34,7 @@ progression:
   base-xp: 120
   exponent: 2.12
   growth:
-    min-scale: 0.75
-    max-scale: 8.0
+    min-scale: 2.25
+    max-scale: 4.5
   evolution-levels: [25, 50, 75, 100]
+  first-join-pet: BASIC
