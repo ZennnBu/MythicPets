@@ -22,7 +22,7 @@ public final class MPetsCommand implements CommandExecutor {
     }
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission("mythicpets.admin")) { sender.sendMessage(ChatColor.RED + "No permission."); return true; }
-        if (args.length == 0) { sender.sendMessage(ChatColor.GOLD + "Admin: /mpets give <player> <pet>, xp <player> <amount>, level <player> <level>, xpitem <player> <amount>, reload, pack"); return true; }
+        if (args.length == 0) { sender.sendMessage(ChatColor.GOLD + "Admin: give, xp, level, xpitem, coins <give|take|set|check>, reload, pack"); return true; }
         switch (args[0].toLowerCase()) {
             case "give" -> {
                 if (args.length < 3) { sender.sendMessage("Usage: /mpets give <player> <pet>"); return true; }
@@ -68,6 +68,40 @@ public final class MPetsCommand implements CommandExecutor {
             case "pack" -> {
                 String url = plugin.getConfig().getString("resource-pack.url", "");
                 sender.sendMessage(url.isBlank() ? ChatColor.RED + "Resource pack URL is not configured." : ChatColor.GREEN + "Resource pack: " + url);
+            }
+            case "coins" -> {
+                if (args.length < 3) {
+                    sender.sendMessage(ChatColor.YELLOW + "Usage: /mpets coins <give|take|set|check> <player> [amount]");
+                    return true;
+                }
+                Player target = Bukkit.getPlayerExact(args[2]);
+                if (target == null) { sender.sendMessage(ChatColor.RED + "Player must be online."); return true; }
+                String operation = args[1].toLowerCase(java.util.Locale.ROOT);
+                if (operation.equals("check")) {
+                    repository.getCoins(target.getUniqueId()).whenComplete((balance, error) -> Bukkit.getScheduler().runTask(plugin, () -> {
+                        if (error != null) sender.sendMessage(ChatColor.RED + "Could not load coin balance.");
+                        else sender.sendMessage(ChatColor.GOLD + target.getName() + " has " + ChatColor.YELLOW + balance + " Mythic Coins.");
+                    }));
+                    return true;
+                }
+                if (args.length < 4) { sender.sendMessage(ChatColor.YELLOW + "Usage: /mpets coins " + operation + " <player> <amount>"); return true; }
+                long amount;
+                try { amount = Long.parseLong(args[3]); }
+                catch (NumberFormatException ex) { sender.sendMessage(ChatColor.RED + "Amount must be a whole number."); return true; }
+                if (amount <= 0) { sender.sendMessage(ChatColor.RED + "Amount must be greater than zero."); return true; }
+                if (operation.equals("set")) {
+                    repository.setCoins(target.getUniqueId(), amount).whenComplete((ok, error) -> Bukkit.getScheduler().runTask(plugin, () ->
+                            sender.sendMessage(error == null && Boolean.TRUE.equals(ok)
+                                    ? ChatColor.GREEN + "Set " + target.getName() + "'s balance to " + amount + " Mythic Coins."
+                                    : ChatColor.RED + "Could not update coin balance.")));
+                } else if (operation.equals("give") || operation.equals("take")) {
+                    long delta = operation.equals("give") ? amount : -amount;
+                    repository.adjustCoins(target.getUniqueId(), delta, "ADMIN_" + operation.toUpperCase(java.util.Locale.ROOT), "Admin command")
+                            .whenComplete((ok, error) -> Bukkit.getScheduler().runTask(plugin, () ->
+                                    sender.sendMessage(error == null && Boolean.TRUE.equals(ok)
+                                            ? ChatColor.GREEN + (operation.equals("give") ? "Gave " : "Took ") + amount + " Mythic Coins " + (operation.equals("give") ? "to " : "from ") + target.getName() + "."
+                                            : ChatColor.RED + "Transaction failed (insufficient balance or balance limit).")));
+                } else sender.sendMessage(ChatColor.RED + "Use give, take, set or check.");
             }
             case "admin" -> sender.sendMessage(ChatColor.GOLD + "Admin tools: give, xp, level, xpitem, reload, pack");
             default -> sender.sendMessage(ChatColor.RED + "Unknown subcommand.");
