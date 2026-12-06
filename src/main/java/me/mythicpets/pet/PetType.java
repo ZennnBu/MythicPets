@@ -3,6 +3,7 @@ package me.mythicpets.pet;
 import java.util.Locale;
 
 public enum PetType {
+    BASIC("Basic Ember","BLAZE","Ember Spark","A faint flame pulse; the shared starter companion.",10,2,2,0.75),
     FIRE_DRAGON("Fire Dragon","BLAZE","Flame Aura","Occasionally grants fire resistance.",24,9,5,1.08),
     FROST_WOLF("Frost Wolf","WOLF","Frost Guard","Grants resistance when its owner is under pressure.",22,7,7,1.18),
     PHOENIX("Phoenix","PHOENIX","Renewal","Periodically restores a small amount of owner health.",20,6,4,1.12),
