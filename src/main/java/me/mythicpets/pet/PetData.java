@@ -25,7 +25,20 @@ public final class PetData {
     public String name() { return name; }
     public void name(String name) { this.name = name; }
     public int level() { return level; }
-    public long xp() { return xp; }\n\n    public PetType form() {\n        if (type != PetType.BASIC) return type;\n        if (level >= 100) return PetType.VOID_BEAST;\n        if (level >= 88) return PetType.CELESTIAL;\n        if (level >= 76) return PetType.THUNDER_DRAGON;\n        if (level >= 64) return PetType.SHADOW_PANTHER;\n        if (level >= 52) return PetType.STONE_GOLEM;\n        if (level >= 40) return PetType.PHOENIX;\n        if (level >= 28) return PetType.FROST_WOLF;\n        if (level >= 16) return PetType.FIRE_DRAGON;\n        return PetType.BASIC;\n    }
+    public long xp() { return xp; }
+
+    public PetType form() {
+        if (type != PetType.BASIC) return type;
+        if (level >= 100) return PetType.VOID_BEAST;
+        if (level >= 88) return PetType.CELESTIAL;
+        if (level >= 76) return PetType.THUNDER_DRAGON;
+        if (level >= 64) return PetType.SHADOW_PANTHER;
+        if (level >= 52) return PetType.STONE_GOLEM;
+        if (level >= 40) return PetType.PHOENIX;
+        if (level >= 28) return PetType.FROST_WOLF;
+        if (level >= 16) return PetType.FIRE_DRAGON;
+        return PetType.BASIC;
+    }
 
     public void addXp(long amount) {
         if (amount <= 0 || level >= 100) return;
