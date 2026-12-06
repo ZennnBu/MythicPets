@@ -28,8 +28,7 @@ jobs:
           gradle-version: '8.14.3'
       - name: Build plugin
         run: gradle clean build
-      - name: Package resource pack
-        run: |
+      - name: Apply flame-themed pet textures\n        run: python3 scripts/apply_flame_textures.py\n      - name: Package resource pack\n        run: |
           mkdir -p build/libs
           (cd resource-pack && zip -r ../build/libs/MythicPets-ResourcePack.zip .)
       - name: Upload plugin and resource pack
