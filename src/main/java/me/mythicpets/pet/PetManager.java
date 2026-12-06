@@ -47,7 +47,10 @@ public final class PetManager {
     }
 
     private double scale(PetData pet) {
-        double minimum = pet.type() == PetType.BASIC\n                ? plugin.getConfig().getDouble("settings.basic-pet-scale", 2.0)\n                : plugin.getConfig().getDouble("settings.other-pet-min-scale", 2.25);\n        return pet.scale(minimum, maxPetScale());
+        double minimum = pet.type() == PetType.BASIC
+                ? plugin.getConfig().getDouble("settings.basic-pet-scale", 2.0)
+                : plugin.getConfig().getDouble("settings.other-pet-min-scale", 2.25);
+        return pet.scale(minimum, maxPetScale());
     }
 
     public void start() {
@@ -144,7 +147,17 @@ public final class PetManager {
 
     public PetData active(UUID owner) { return active.get(owner); }
 
-    public void refreshActive(Player owner) {\n        PetData current = active.get(owner.getUniqueId());\n        if (current == null) return;\n        UUID currentId = current.id();\n        repository.load(owner.getUniqueId()).whenComplete((pets, error) -> Bukkit.getScheduler().runTask(plugin, () -> {\n            if (error != null || !owner.isOnline()) return;\n            pets.stream().filter(p -> p.id().equals(currentId)).findFirst().ifPresent(updated -> summon(owner, updated));\n        }));\n    }\n\n    public void addXp(Player owner, long amount) {
+    public void refreshActive(Player owner) {
+        PetData current = active.get(owner.getUniqueId());
+        if (current == null) return;
+        UUID currentId = current.id();
+        repository.load(owner.getUniqueId()).whenComplete((pets, error) -> Bukkit.getScheduler().runTask(plugin, () -> {
+            if (error != null || !owner.isOnline()) return;
+            pets.stream().filter(p -> p.id().equals(currentId)).findFirst().ifPresent(updated -> summon(owner, updated));
+        }));
+    }
+
+    public void addXp(Player owner, long amount) {
         PetData pet = active.get(owner.getUniqueId());
         if (pet == null || amount <= 0) return;
         int oldLevel = pet.level();
@@ -287,7 +300,8 @@ public final class PetManager {
         }
         if (tickCounter % 1200 != 0) return;
         switch (pet.type()) {
-            case BASIC -> { }\n            case PHOENIX, CELESTIAL -> player.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 80, 0, true, true, true));
+            case BASIC -> { }
+            case PHOENIX, CELESTIAL -> player.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 80, 0, true, true, true));
             case STONE_GOLEM -> player.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 80, 0, true, true, true));
             case SHADOW_PANTHER -> player.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 100, 0, true, true, true));
             case THUNDER_DRAGON -> player.addPotionEffect(new PotionEffect(PotionEffectType.HASTE, 100, 0, true, true, true));
