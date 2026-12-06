@@ -273,7 +273,7 @@ public final class PetRepository {
     }
 
     public CompletableFuture<Boolean> adjustCoins(UUID owner, long delta, String action, String details) {
-        if (delta == 0 || details == null || details.length() > 255) return CompletableFuture.completedFuture(false);
+        if (delta == 0 || delta == Long.MIN_VALUE || details == null || details.length() > 255) return CompletableFuture.completedFuture(false);
         return CompletableFuture.supplyAsync(() -> {
             boolean oldAutoCommit = true;
             try {
@@ -460,6 +460,33 @@ public final class PetRepository {
                     check.setString(3, secondPet.toString()); check.setString(4, secondOwner.toString());
                     try (ResultSet rs = check.executeQuery()) {
                         if (!rs.next() || rs.getInt(1) != 2) { connection.rollback(); connection.setAutoCommit(oldAutoCommit); return false; }
+                    }
+                }
+                String firstType;
+                String secondType;
+                try (PreparedStatement types = connection.prepareStatement("SELECT id,pet_type FROM pets WHERE (id=? AND owner_uuid=?) OR (id=? AND owner_uuid=?)")) {
+                    types.setString(1, firstPet.toString()); types.setString(2, firstOwner.toString());
+                    types.setString(3, secondPet.toString()); types.setString(4, secondOwner.toString());
+                    String a = null, b = null;
+                    try (ResultSet rs = types.executeQuery()) {
+                        while (rs.next()) {
+                            if (rs.getString(1).equals(firstPet.toString())) a = rs.getString(2);
+                            if (rs.getString(1).equals(secondPet.toString())) b = rs.getString(2);
+                        }
+                    }
+                    if (a == null || b == null) { connection.rollback(); connection.setAutoCommit(oldAutoCommit); return false; }
+                    firstType = a; secondType = b;
+                }
+                try (PreparedStatement duplicate = connection.prepareStatement("SELECT 1 FROM pets WHERE owner_uuid=? AND pet_type=? AND id<>?")) {
+                    duplicate.setString(1, firstOwner.toString()); duplicate.setString(2, secondType); duplicate.setString(3, firstPet.toString());
+                    try (ResultSet rs = duplicate.executeQuery()) {
+                        if (rs.next()) { connection.rollback(); connection.setAutoCommit(oldAutoCommit); return false; }
+                    }
+                }
+                try (PreparedStatement duplicate = connection.prepareStatement("SELECT 1 FROM pets WHERE owner_uuid=? AND pet_type=? AND id<>?")) {
+                    duplicate.setString(1, secondOwner.toString()); duplicate.setString(2, firstType); duplicate.setString(3, secondPet.toString());
+                    try (ResultSet rs = duplicate.executeQuery()) {
+                        if (rs.next()) { connection.rollback(); connection.setAutoCommit(oldAutoCommit); return false; }
                     }
                 }
                 try (PreparedStatement update = connection.prepareStatement("UPDATE pets SET owner_uuid=? WHERE id=? AND owner_uuid=?")) {
