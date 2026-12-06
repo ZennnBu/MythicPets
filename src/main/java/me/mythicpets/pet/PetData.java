@@ -47,14 +47,22 @@ public final class PetData {
         return Math.max(120L, Math.round(base * Math.pow(Math.max(1, currentLevel), 2.12)));
     }
 
-    public double scale() {
-        return scale(8.0);
+    public long totalXp() {
+        long total = xp;
+        for (int current = 1; current < level; current++) {
+            long needed = xpToNextLevel(current);
+            if (Long.MAX_VALUE - total < needed) return Long.MAX_VALUE;
+            total += needed;
+        }
+        return total;
     }
 
-    public double scale(double configuredMaximum) {
-        double maximum = Math.max(0.5, Math.min(12.0, configuredMaximum));
-        double minimum = Math.min(0.75, maximum);
-        return minimum + (level - 1) / 99.0 * (maximum - minimum);
+    public double scale() { return scale(type == PetType.BASIC ? 2.0 : 2.25, 8.0); }
+
+    public double scale(double minimum, double configuredMaximum) {
+        double maximum = Math.max(minimum, Math.min(8.0, configuredMaximum));
+        double safeMinimum = Math.max(0.5, Math.min(minimum, maximum));
+        return safeMinimum + (level - 1) / 99.0 * (maximum - safeMinimum);
     }
 
     public int evolutionStage() {
