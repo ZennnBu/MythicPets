@@ -41,7 +41,7 @@ public final class PetMenu implements InventoryHolder {
         }
         ItemStack info = new ItemStack(Material.NETHER_STAR);
         ItemMeta im = info.getItemMeta(); im.setDisplayName(ChatColor.LIGHT_PURPLE + "✧ Mythic Collection");
-        im.setLore(List.of(ChatColor.GRAY + "8 mythical companions", ChatColor.GRAY + "Level 1–100 • 4 evolutions", ChatColor.GRAY + "Select a creature to summon."));
+        im.setLore(List.of(ChatColor.GRAY + "8 mythical companions + Basic Ember", ChatColor.GRAY + "Level 1–100 • 4 evolutions • PvP XP transfer", ChatColor.GRAY + "Select a creature to summon."));
         info.setItemMeta(im); inventory.setItem(49, info);
     }
     public static void open(MythicPets plugin, Player player, List<PetData> owned) { player.openInventory(new PetMenu(plugin, player, owned).inventory); }
