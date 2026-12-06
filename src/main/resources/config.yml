@@ -38,3 +38,26 @@ progression:
     max-scale: 4.5
   evolution-levels: [25, 50, 75, 100]
   first-join-pet: BASIC
+
+market:
+  sell-level-multiplier: 0.035
+  buy-prices:
+    basic: 100
+    fire_dragon: 450
+    frost_wolf: 500
+    phoenix: 700
+    stone_golem: 650
+    shadow_panther: 850
+    thunder_dragon: 1000
+    celestial: 1400
+    void_beast: 2000
+  sell-base:
+    basic: 25
+    fire_dragon: 120
+    frost_wolf: 130
+    phoenix: 180
+    stone_golem: 150
+    shadow_panther: 220
+    thunder_dragon: 260
+    celestial: 350
+    void_beast: 500
